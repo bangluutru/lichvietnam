@@ -1,0 +1,151 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--ink-primary);
+  background-color: var(--bg-parchment);
+  background-image: radial-gradient(circle at 12% 0%, rgb(197 147 44 / 0.08), transparent 42%),
+    radial-gradient(circle at 88% 12%, rgb(166 28 28 / 0.06), transparent 36%);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--font-serif);
+  color: var(--ink-primary);
+  line-height: 1.25;
+}
+
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:where(a:any-link, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
+  outline: 3px solid var(--crimson-600);
+  outline-offset: 2px;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus-visible {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 200;
+  background: var(--crimson-700);
+  color: #ffffff;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.app-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.container {
+  width: min(100% - 24px, var(--max-width));
+  margin-inline: auto;
+}
+
+.main-content {
+  flex: 1 0 auto;
+  padding-block: 20px 44px;
+}
+
+/* Native Modal Dialog rules per Modern Web Guidance */
+dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  max-width: min(94vw, 620px);
+  width: 100%;
+  box-shadow: var(--shadow-elevated);
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: 88dvh;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(31 24 21 / 0.56);
+  backdrop-filter: blur(3px);
+}
+
+@media (pointer: coarse) {
+  button,
+  select,
+  input[type="date"],
+  input[type="number"],
+  input[type="text"] {
+    min-block-size: 44px;
+  }
+}
+
+@media print {
+  .site-header,
+  .site-footer,
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff;
+  }
+
+  .main-content {
+    padding: 0;
+  }
+}

@@ -1,0 +1,47 @@
+:root {
+  /* Sơn son thếp vàng — Traditional Vietnamese Heritage Palette */
+  --bg-parchment: #fbf7f0;
+  --bg-parchment-deep: #f4ecde;
+  --surface-card: #ffffff;
+  --surface-subtle: #faf4ea;
+  --surface-tint-red: #fdf3f2;
+  --surface-tint-gold: #fcf7eb;
+  --surface-tint-jade: #eef7f3;
+
+  --crimson-700: #7f1515;
+  --crimson-600: #a61c1c;
+  --crimson-500: #c42b2b;
+  --crimson-200: #f1c7c4;
+
+  --gold-600: #9f7019;
+  --gold-500: #c5932c;
+  --gold-300: #e5c378;
+  --gold-100: #f9eed2;
+
+  --jade-700: #15523e;
+  --jade-600: #1e6b52;
+  --jade-100: #dff2ea;
+
+  --slate-600: #475569;
+  --slate-500: #64748b;
+  --slate-100: #eef2f6;
+
+  --ink-primary: #1f1815;
+  --ink-secondary: #5c514a;
+  --ink-muted: #786b62;
+  --border-warm: #e5d8c5;
+  --border-strong: #d4c0a4;
+
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Noto Serif", Georgia, "Times New Roman", serif;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 2px 12px rgb(31 24 21 / 0.06), 0 1px 3px rgb(31 24 21 / 0.04);
+  --shadow-elevated: 0 14px 36px rgb(31 24 21 / 0.14);
+
+  --max-width: 1200px;
+}

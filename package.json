@@ -1,0 +1,32 @@
+{
+  "name": "lichvietnam",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Lịch Việt Nam — Lịch Vạn Niên, Đổi Ngày Âm Dương, Xem Ngày Tốt Xấu, Tử Vi Sao Hạn, Phong Thủy & Gia Lễ",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "deploy": "cf deploy"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.1",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "^16.3.0",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "cf": "^1.0.0",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.8.2",
+    "vite": "^7.3.8",
+    "vitest": "^3.0.8"
+  }
+}

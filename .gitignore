@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+.env.*
+.cloudflare/
+.wrangler/
+tmp/
+.DS_Store
+coverage/
