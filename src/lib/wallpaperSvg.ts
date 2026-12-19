@@ -105,7 +105,7 @@ export const WALLPAPER_THEMES: readonly WallpaperThemePalette[] = [
     ink: "#1E1814",
     muted: "#534132",
     rule: "#A81D1A",
-    stickerColor: "#FFFFFF",
+    stickerColor: "#9E221D",
     cardBg: "rgba(255,248,232,0.72)",
     isDark: false,
   },
@@ -514,13 +514,13 @@ export function buildWallpaperSvg(
   const isDongHoTheme = config.theme === "dong-ho" && !hasBgPhoto;
   const dongHoBorderMarkup = isDongHoTheme
     ? `<g opacity="0.72" fill="none">
-    <rect x="42" y="42" width="${W - 84}" height="${H - 84}" rx="18" stroke="#A81D1A" stroke-width="4" />
-    <rect x="58" y="58" width="${W - 116}" height="${H - 116}" rx="12" stroke="#C48A20" stroke-width="2" />
-    <path d="M42 108 H108 V42 M${W - 42} 108 H${W - 108} V42 M42 ${H - 108} H108 V${H - 42} M${W - 42} ${H - 108} H${W - 108} V${H - 42}" stroke="#A81D1A" stroke-width="3" />
-    <rect x="70" y="70" width="22" height="22" stroke="#A81D1A" stroke-width="2.2" />
-    <rect x="${W - 92}" y="70" width="22" height="22" stroke="#A81D1A" stroke-width="2.2" />
-    <rect x="70" y="${H - 92}" width="22" height="22" stroke="#A81D1A" stroke-width="2.2" />
-    <rect x="${W - 92}" y="${H - 92}" width="22" height="22" stroke="#A81D1A" stroke-width="2.2" />
+    <rect x="36" y="36" width="${W - 72}" height="${H - 72}" rx="18" stroke="#A81D1A" stroke-width="2.6" />
+    <rect x="52" y="52" width="${W - 104}" height="${H - 104}" rx="12" stroke="#C48A20" stroke-width="1.3" />
+    <path d="M36 102 H102 V36 M${W - 36} 102 H${W - 102} V36 M36 ${H - 102} H102 V${H - 36} M${W - 36} ${H - 102} H${W - 102} V${H - 36}" stroke="#A81D1A" stroke-width="2.2" />
+    <rect x="64" y="64" width="20" height="20" stroke="#A81D1A" stroke-width="1.8" />
+    <rect x="${W - 84}" y="64" width="20" height="20" stroke="#A81D1A" stroke-width="1.8" />
+    <rect x="64" y="${H - 84}" width="20" height="20" stroke="#A81D1A" stroke-width="1.8" />
+    <rect x="${W - 84}" y="${H - 84}" width="20" height="20" stroke="#A81D1A" stroke-width="1.8" />
   </g>`
     : "";
 

@@ -1,35 +1,22 @@
-export type ArtworkId =
-  | "banh-chung"
-  | "hoa-dao"
-  | "ho-sen"
-  | "trung-thu"
-  | "chua-mot-cot"
-  | "pho-co"
-  | "ha-long"
-  | "tra-dao"
-  | "dh-dam-cuoi-chuot"
-  | "dh-ga-dan"
-  | "dh-lon-dan"
-  | "dh-vinh-hoa"
-  | "dh-phu-quy"
-  | "dh-ca-chep"
-  | "dh-chan-trau"
-  | "dh-hung-dua";
+import { DONG_HO_ARTWORKS } from "./dongHoArtworks";
+import { PROVINCE_ARTWORKS } from "./provinceArtworks";
 
-export type ArtworkCollection = "mua-viet" | "dong-ho";
+export type ArtworkCollection = "mua-viet" | "dong-ho" | "tinh-thanh";
+export type VietnamRegion = "bac" | "trung" | "nam";
 
 export interface ArtworkMeta {
-  id: ArtworkId;
+  id: string;
   titleVi: string;
   titleEn: string;
   src: string;
   seasonNoteVi: string;
   collection: ArtworkCollection;
+  region?: VietnamRegion;
   meaningVi: string;
   meaningEn: string;
 }
 
-export const ARTWORKS: readonly ArtworkMeta[] = [
+export const MUA_VIET_ARTWORKS: readonly ArtworkMeta[] = [
   {
     id: "banh-chung",
     titleVi: "Nồi Bánh Chưng Đêm Tết",
@@ -110,95 +97,17 @@ export const ARTWORKS: readonly ArtworkMeta[] = [
     meaningVi: "Chén trà sớm mai giúp lắng lòng, biết ơn hiện tại và sống chậm lại.",
     meaningEn: "A quiet cup of tea to breathe deeply and appreciate the present moment.",
   },
-  {
-    id: "dh-dam-cuoi-chuot",
-    titleVi: "Đám Cưới Chuột",
-    titleEn: "The Mice's Wedding",
-    src: "/art/dh-dam-cuoi-chuot.png",
-    seasonNoteVi: "Tranh Đông Hồ",
-    collection: "dong-ho",
-    meaningVi: "Bức tranh châm biếm dân gian hóm hỉnh, biểu trưng cho sự khéo léo và hòa hiếu.",
-    meaningEn: "Beloved satirical folk print celebrating wit, harmony, and village humor.",
-  },
-  {
-    id: "dh-ga-dan",
-    titleVi: "Đàn Gà Mẹ Con",
-    titleEn: "Mother Hen & Chicks",
-    src: "/art/dh-ga-dan.png",
-    seasonNoteVi: "Tranh Đông Hồ",
-    collection: "dong-ho",
-    meaningVi: "Cầu chúc gia đình sum vầy, con cháu đề huề, ấm no sung túc.",
-    meaningEn: "A wish for warm family unity, abundance, and nurturing care.",
-  },
-  {
-    id: "dh-lon-dan",
-    titleVi: "Lợn Đàn Âm Dương",
-    titleEn: "Yin-Yang Sow & Piglets",
-    src: "/art/dh-lon-dan.png",
-    seasonNoteVi: "Tranh Đông Hồ",
-    collection: "dong-ho",
-    meaningVi: "Xoáy âm dương mang ý nghĩa sinh sôi, tài lộc dồi dào và cuộc sống no đủ.",
-    meaningEn: "Yin-yang swirls symbolize fertility, prosperity, and balanced abundance.",
-  },
-  {
-    id: "dh-vinh-hoa",
-    titleVi: "Vinh Hoa (Em Bé Ôm Gà)",
-    titleEn: "Vinh Hoa (Boy & Rooster)",
-    src: "/art/dh-vinh-hoa.png",
-    seasonNoteVi: "Tranh Đông Hồ",
-    collection: "dong-ho",
-    meaningVi: "Cầu chúc công danh hiển đạt, trí dũng vẹn toàn và cuộc sống rạng rỡ.",
-    meaningEn: "Blessing of honor, noble character, vitality, and bright achievements.",
-  },
-  {
-    id: "dh-phu-quy",
-    titleVi: "Phú Quý (Em Bé Ôm Vịt)",
-    titleEn: "Phu Quy (Child & Duck)",
-    src: "/art/dh-phu-quy.png",
-    seasonNoteVi: "Tranh Đông Hồ",
-    collection: "dong-ho",
-    meaningVi: "Cầu chúc giàu sang bền vững, hiền hòa và an vui trong nếp nhà.",
-    meaningEn: "Blessing of lasting wealth, gentleness, and joyful domestic peace.",
-  },
-  {
-    id: "dh-ca-chep",
-    titleVi: "Lý Ngư Vọng Nguyệt",
-    titleEn: "Carp Gazing at the Moon",
-    src: "/art/dh-ca-chep.png",
-    seasonNoteVi: "Tranh Đông Hồ",
-    collection: "dong-ho",
-    meaningVi: "Tượng trưng ý chí kiên trì vượt khó, học hành tấn tới và cầu an viên mãn.",
-    meaningEn: "Emblem of perseverance, scholarly success, and serene aspiration.",
-  },
-  {
-    id: "dh-chan-trau",
-    titleVi: "Chăn Trâu Thổi Sáo",
-    titleEn: "Buffalo Boy & Flute",
-    src: "/art/dh-chan-trau.png",
-    seasonNoteVi: "Tranh Đông Hồ",
-    collection: "dong-ho",
-    meaningVi: "Khung cảnh đồng quê thanh bình, gợi nhắc tâm hồn tự do và an nhiên.",
-    meaningEn: "Pastoral serenity capturing a carefree spirit in harmony with nature.",
-  },
-  {
-    id: "dh-hung-dua",
-    titleVi: "Hứng Dừa",
-    titleEn: "Catching Coconuts",
-    src: "/art/dh-hung-dua.png",
-    seasonNoteVi: "Tranh Đông Hồ",
-    collection: "dong-ho",
-    meaningVi: "Bức tranh tươi vui ca ngợi sự đồng lòng, gắn bó và hạnh phúc lứa đôi.",
-    meaningEn: "Joyful folk scene celebrating teamwork, affection, and shared happiness.",
-  },
 ];
 
-export const DONG_HO_ARTWORKS: readonly ArtworkMeta[] = ARTWORKS.filter(
-  (a) => a.collection === "dong-ho"
-);
+export { DONG_HO_ARTWORKS, PROVINCE_ARTWORKS };
 
-export const MUA_VIET_ARTWORKS: readonly ArtworkMeta[] = ARTWORKS.filter(
-  (a) => a.collection === "mua-viet"
-);
+export const ARTWORKS: readonly ArtworkMeta[] = [
+  ...MUA_VIET_ARTWORKS,
+  ...DONG_HO_ARTWORKS,
+  ...PROVINCE_ARTWORKS,
+];
+
+export type ArtworkId = string;
 
 export const ARTWORK_IDS: ReadonlySet<string> = new Set(ARTWORKS.map((a) => a.id));
 
@@ -206,13 +115,19 @@ export function getArtworkMeta(id: string): ArtworkMeta {
   return ARTWORKS.find((a) => a.id === id) ?? ARTWORKS[0]!;
 }
 
-export function getDailyDongHoArtworkId(jd: number): ArtworkId {
+export function getDailyDongHoArtworkId(jd: number): string {
   const len = DONG_HO_ARTWORKS.length;
   const idx = ((Math.trunc(jd) % len) + len) % len;
   return DONG_HO_ARTWORKS[idx]!.id;
 }
 
-export function getAutoArtworkId(lunarMonth: number, lunarDay: number): ArtworkId {
+export function getDailyProvinceArtworkId(jd: number): string {
+  const len = PROVINCE_ARTWORKS.length;
+  const idx = ((Math.trunc(jd) % len) + len) % len;
+  return PROVINCE_ARTWORKS[idx]!.id;
+}
+
+export function getAutoArtworkId(lunarMonth: number, lunarDay: number): string {
   if (lunarMonth === 12 && lunarDay >= 15) return "banh-chung";
   if (lunarMonth === 1 && lunarDay <= 15) return "hoa-dao";
   if (lunarMonth === 8 && lunarDay >= 1 && lunarDay <= 20) return "trung-thu";

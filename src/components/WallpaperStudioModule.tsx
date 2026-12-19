@@ -5,8 +5,12 @@ import {
   getArtworkMeta,
   getAutoArtworkId,
   getDailyDongHoArtworkId,
+  getDailyProvinceArtworkId,
   MUA_VIET_ARTWORKS,
+  PROVINCE_ARTWORKS,
+  type VietnamRegion,
 } from "../data/artworks";
+import { normalizeVietnameseName } from "../lib/numerology";
 import { STICKERS } from "../data/stickers";
 import { getDayDetails } from "../lib/almanac";
 import { resolveEventOccurrence, type EventItem } from "../lib/events";
@@ -79,7 +83,9 @@ export function WallpaperStudioModule({
   const [device, setDevice] = useState<WallpaperDeviceId>("16");
   const [theme, setTheme] = useState<WallpaperThemeId>("giay-do");
   const [artChoice, setArtChoice] = useState<string>(initialArtId);
-  const [artFilter, setArtFilter] = useState<"all" | "dong-ho" | "mua-viet">("all");
+  const [artFilter, setArtFilter] = useState<"all" | "dong-ho" | "tinh-thanh" | "mua-viet">("dong-ho");
+  const [regionFilter, setRegionFilter] = useState<"all" | VietnamRegion>("all");
+  const [artSearch, setArtSearch] = useState<string>("");
   const [customPhotoUri, setCustomPhotoUri] = useState<string | null>(null);
   const [selectedBgId, setSelectedBgId] = useState<string | null>(null);
   const [bgDimPercent, setBgDimPercent] = useState<number>(34);
@@ -104,22 +110,32 @@ export function WallpaperStudioModule({
       ? getAutoArtworkId(details.lunar.month, details.lunar.day)
       : artChoice === "dong-ho"
         ? getDailyDongHoArtworkId(details.jd)
-        : artChoice;
+        : artChoice === "tinh-thanh"
+          ? getDailyProvinceArtworkId(details.jd)
+          : artChoice;
 
   const activeArtMeta = useMemo(() => getArtworkMeta(effectiveArtId), [effectiveArtId]);
-  const visibleArtworks = useMemo(
-    () =>
+  const visibleArtworks = useMemo(() => {
+    const base =
       artFilter === "dong-ho"
         ? DONG_HO_ARTWORKS
-        : artFilter === "mua-viet"
-          ? MUA_VIET_ARTWORKS
-          : ARTWORKS,
-    [artFilter]
-  );
+        : artFilter === "tinh-thanh"
+          ? PROVINCE_ARTWORKS.filter((p) => regionFilter === "all" || p.region === regionFilter)
+          : artFilter === "mua-viet"
+            ? MUA_VIET_ARTWORKS
+            : ARTWORKS;
+    const q = normalizeVietnameseName(artSearch);
+    if (!q) return base;
+    return base.filter((a) => {
+      const hay = normalizeVietnameseName(`${a.titleVi} ${a.titleEn} ${a.meaningVi} ${a.seasonNoteVi}`);
+      return hay.includes(q);
+    });
+  }, [artFilter, regionFilter, artSearch]);
 
   const applyDongHoPack = () => {
     setTheme("dong-ho");
     setArtFilter("dong-ho");
+    setArtSearch("");
     setCustomPhotoUri(null);
     setSelectedBgId(null);
     if (!artChoice.startsWith("dh-") && artChoice !== "dong-ho") {
@@ -127,6 +143,21 @@ export function WallpaperStudioModule({
     }
     if (greeting === "Bình an mỗi ngày") {
       setGreeting("Phúc Lộc An Khang");
+    }
+  };
+
+  const applyProvincePack = () => {
+    setTheme("giay-do");
+    setArtFilter("tinh-thanh");
+    setRegionFilter("all");
+    setArtSearch("");
+    setCustomPhotoUri(null);
+    setSelectedBgId(null);
+    if (!artChoice.startsWith("vn-") && artChoice !== "tinh-thanh") {
+      setArtChoice("vn-ha-noi");
+    }
+    if (greeting === "Phúc Lộc An Khang" || greeting === "Bình an mỗi ngày") {
+      setGreeting("Non Sông Gấm Vóc");
     }
   };
 
@@ -164,6 +195,9 @@ export function WallpaperStudioModule({
     () => (selectedBgId ? customBackgrounds.find((b) => b.id === selectedBgId) ?? null : null),
     [customBackgrounds, selectedBgId]
   );
+
+  const isDarkPreview =
+    Boolean(activeBgPhoto) || theme === "son-son" || theme === "dem-trang";
 
   const svgMarkup = useMemo(
     () =>
@@ -334,7 +368,7 @@ export function WallpaperStudioModule({
       <div className="studio-layout">
         {/* Live iPhone Lock Screen Preview */}
         <div className="iphone-frame-outer">
-          <div className="iphone-shell" aria-label={lang === "en" ? "iPhone Lock Screen preview" : "Xem trước Màn hình khóa iPhone"}>
+          <div className={`iphone-shell ${isDarkPreview ? "is-dark-preview" : "is-warm-preview"}`} aria-label={lang === "en" ? "iPhone Lock Screen preview" : "Xem trước Màn hình khóa iPhone"}>
             <div className="iphone-dynamic-island" aria-hidden="true" />
             <div className="iphone-screen">
               <img
@@ -349,17 +383,22 @@ export function WallpaperStudioModule({
                   </div>
                   <div className="iphone-bottom-icons" aria-hidden="true">
                     <div className="iphone-circle-btn">
-                      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-                        <path d="M9 2h6v3l-1.5 2v13a1.5 1.5 0 0 1-3 0V7L9 5V2Z" />
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M8.5 3.5h7" />
+                        <path d="M8.5 5.6h7l-1.45 3.4h-4.1L8.5 5.6Z" />
+                        <rect x="10.05" y="9" width="3.9" height="11.2" rx="1.6" />
+                        <circle cx="12" cy="13.2" r="0.85" fill="currentColor" stroke="none" />
                       </svg>
                     </div>
                     <div className="iphone-circle-btn">
-                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M4 8h3l2-2h6l2 2h3v10H4V8Z" />
-                        <circle cx="12" cy="13" r="3" />
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M4.2 9A2.1 2.1 0 0 1 6.3 6.9h2.05l1.15-1.6a1.2 1.2 0 0 1 1-.5h3a1.2 1.2 0 0 1 1 .5l1.15 1.6h2.05A2.1 2.1 0 0 1 19.8 9v8a2.1 2.1 0 0 1-2.1 2.1H6.3A2.1 2.1 0 0 1 4.2 17V9Z" />
+                        <circle cx="12" cy="12.8" r="3" />
+                        <circle cx="16.8" cy="9.4" r="0.7" fill="currentColor" stroke="none" />
                       </svg>
                     </div>
                   </div>
+                  <div className="iphone-home-bar" aria-hidden="true" />
                 </>
               )}
             </div>
@@ -619,29 +658,27 @@ export function WallpaperStudioModule({
             <div className="dongho-banner">
               <div>
                 <strong style={{ color: "var(--crimson-700)", fontSize: "0.9rem" }}>
-                  {lang === "en" ? "Đông Hồ Folk Woodblock Collection" : "Bộ sưu tập Tranh Đông Hồ Việt Nam"}
+                  {lang === "en"
+                    ? "40 Đông Hồ Prints & 64 Heritage Provinces"
+                    : "Bộ 40 Tranh Đông Hồ & 64 Tỉnh Thành Việt Nam Cũ"}
                 </strong>
                 <div style={{ fontSize: "0.78rem", color: "var(--ink-secondary)" }}>
                   {lang === "en"
-                    ? "8 iconic woodblock prints on luminous scallop-shell paper frame."
-                    : "8 bức tranh dân gian khắc gỗ kèm khung Giấy Điệp truyền thống & chế độ đổi tranh mỗi ngày."}
+                    ? "Includes historical Hà Tây (2004–2008), cinnabar-gold Giấy Điệp border, and daily auto-rotation."
+                    : "Bao gồm Hà Tây cũ (giai đoạn 2004–2008), khung Giấy Điệp son vàng & tự động đổi tranh mỗi ngày."}
                 </div>
               </div>
-              <button type="button" className="btn btn-sm btn-primary" onClick={applyDongHoPack}>
-                {lang === "en" ? "Apply Đông Hồ Pack" : "Dùng bộ hình nền Đông Hồ"}
-              </button>
+              <div className="tag-row">
+                <button type="button" className="btn btn-sm btn-primary" onClick={applyDongHoPack}>
+                  {lang === "en" ? "40 Đông Hồ Pack" : "Bộ 40 Tranh Đông Hồ"}
+                </button>
+                <button type="button" className="btn btn-sm btn-gold" onClick={applyProvincePack}>
+                  {lang === "en" ? "64 Provinces Pack" : "Bộ 64 Tỉnh Thành Cũ"}
+                </button>
+              </div>
             </div>
 
             <div className="subtabs" role="tablist" aria-label={lang === "en" ? "Artwork collections" : "Bộ sưu tập tranh"} style={{ marginBottom: 6 }}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={artFilter === "all"}
-                className="subtab-btn"
-                onClick={() => setArtFilter("all")}
-              >
-                {lang === "en" ? `All (${ARTWORKS.length})` : `Tất cả (${ARTWORKS.length})`}
-              </button>
               <button
                 type="button"
                 role="tab"
@@ -654,52 +691,146 @@ export function WallpaperStudioModule({
               <button
                 type="button"
                 role="tab"
+                aria-selected={artFilter === "tinh-thanh"}
+                className="subtab-btn"
+                onClick={() => setArtFilter("tinh-thanh")}
+              >
+                {lang === "en" ? `64 Provinces (${PROVINCE_ARTWORKS.length})` : `64 Tỉnh Thành Cũ (${PROVINCE_ARTWORKS.length})`}
+              </button>
+              <button
+                type="button"
+                role="tab"
                 aria-selected={artFilter === "mua-viet"}
                 className="subtab-btn"
                 onClick={() => setArtFilter("mua-viet")}
               >
                 {lang === "en" ? `Heritage (${MUA_VIET_ARTWORKS.length})` : `Cảnh Sắc Việt (${MUA_VIET_ARTWORKS.length})`}
               </button>
-            </div>
-
-            <div className="picker-grid">
               <button
                 type="button"
-                className="picker-tile"
+                role="tab"
+                aria-selected={artFilter === "all"}
+                className="subtab-btn"
+                onClick={() => setArtFilter("all")}
+              >
+                {lang === "en" ? `All (${ARTWORKS.length})` : `Tất cả (${ARTWORKS.length})`}
+              </button>
+            </div>
+
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
+              <div style={{ flex: "1 1 200px" }}>
+                <label className="visually-hidden" htmlFor="studio-art-search">
+                  {lang === "en" ? "Search paintings or provinces" : "Tìm tranh Đông Hồ hoặc tỉnh thành"}
+                </label>
+                <input
+                  id="studio-art-search"
+                  className="input"
+                  type="search"
+                  style={{ minBlockSize: 36, fontSize: "0.84rem" }}
+                  value={artSearch}
+                  onChange={(e) => setArtSearch(e.target.value)}
+                  placeholder={
+                    lang === "en"
+                      ? "Search e.g. Ha Tay, Hue, Carp..."
+                      : "Tìm nhanh: Hà Tây, Huế, Cá chép, Đám cưới..."
+                  }
+                />
+              </div>
+              <span aria-live="polite" style={{ fontSize: "0.78rem", color: "var(--ink-muted)", fontWeight: 600 }}>
+                {lang === "en" ? `${visibleArtworks.length} items` : `${visibleArtworks.length} tranh`}
+              </span>
+            </div>
+
+            {artFilter === "tinh-thanh" && (
+              <div className="region-pill-row" role="group" aria-label={lang === "en" ? "Region filter" : "Lọc theo miền"}>
+                {(
+                  [
+                    ["all", lang === "en" ? "All (64)" : "Tất cả (64)"],
+                    ["bac", lang === "en" ? "North (26)" : "Miền Bắc (26)"],
+                    ["trung", lang === "en" ? "Central (19)" : "Miền Trung & TN (19)"],
+                    ["nam", lang === "en" ? "South (19)" : "Miền Nam (19)"],
+                  ] as const
+                ).map(([reg, label]) => (
+                  <button
+                    key={reg}
+                    type="button"
+                    className={`btn btn-sm ${regionFilter === reg ? "btn-primary" : ""}`}
+                    aria-pressed={regionFilter === reg}
+                    onClick={() => setRegionFilter(reg)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="tag-row">
+              <button
+                type="button"
+                className={`btn btn-sm ${!customPhotoUri && artChoice === "auto" ? "btn-primary" : ""}`}
                 aria-pressed={!customPhotoUri && artChoice === "auto"}
                 onClick={() => {
                   setCustomPhotoUri(null);
                   setArtChoice("auto");
                 }}
               >
-                <span>{lang === "en" ? "Auto by Season" : "Tự động theo mùa"}</span>
+                {lang === "en" ? "Auto by Season" : "Tự động theo mùa"}
               </button>
               <button
                 type="button"
-                className="picker-tile"
+                className={`btn btn-sm ${!customPhotoUri && artChoice === "dong-ho" ? "btn-primary" : ""}`}
                 aria-pressed={!customPhotoUri && artChoice === "dong-ho"}
                 onClick={() => {
                   setCustomPhotoUri(null);
                   setArtChoice("dong-ho");
                 }}
               >
-                <span>{lang === "en" ? "Daily Đông Hồ" : "Đông Hồ đổi mỗi ngày"}</span>
+                {lang === "en" ? "40 Đông Hồ daily" : "40 Đông Hồ đổi mỗi ngày"}
               </button>
-              {visibleArtworks.map((art) => (
-                <button
-                  key={art.id}
-                  type="button"
-                  className="picker-tile"
-                  aria-pressed={!customPhotoUri && artChoice === art.id}
-                  onClick={() => {
-                    setCustomPhotoUri(null);
-                    setArtChoice(art.id);
-                  }}
-                >
-                  <img src={art.src} alt="" width="54" height="40" style={{ objectFit: "contain" }} />
-                  <span style={{ fontSize: "0.72rem" }}>{lang === "en" ? art.titleEn : art.titleVi}</span>
-                </button>
-              ))}
+              <button
+                type="button"
+                className={`btn btn-sm ${!customPhotoUri && artChoice === "tinh-thanh" ? "btn-primary" : ""}`}
+                aria-pressed={!customPhotoUri && artChoice === "tinh-thanh"}
+                onClick={() => {
+                  setCustomPhotoUri(null);
+                  setArtChoice("tinh-thanh");
+                }}
+              >
+                {lang === "en" ? "64 Provinces daily" : "64 Tỉnh thành đổi mỗi ngày"}
+              </button>
+            </div>
+
+            <div className="artwork-picker-scroll">
+              <div className="picker-grid">
+                {visibleArtworks.map((art) => (
+                  <button
+                    key={art.id}
+                    type="button"
+                    className="picker-tile"
+                    aria-pressed={!customPhotoUri && artChoice === art.id}
+                    onClick={() => {
+                      setCustomPhotoUri(null);
+                      setArtChoice(art.id);
+                    }}
+                  >
+                    <img
+                      src={art.src}
+                      alt=""
+                      width="62"
+                      height="44"
+                      loading="lazy"
+                      decoding="async"
+                      style={{ objectFit: "contain" }}
+                    />
+                    <span style={{ fontSize: "0.71rem" }}>{lang === "en" ? art.titleEn : art.titleVi}</span>
+                  </button>
+                ))}
+              </div>
+              {visibleArtworks.length === 0 && (
+                <p style={{ textAlign: "center", padding: 16, fontSize: "0.84rem", color: "var(--ink-muted)" }}>
+                  {lang === "en" ? "No matching paintings found." : "Không tìm thấy bức tranh phù hợp."}
+                </p>
+              )}
             </div>
 
             {!customPhotoUri && (

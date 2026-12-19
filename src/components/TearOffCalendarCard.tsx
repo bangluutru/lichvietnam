@@ -3,7 +3,9 @@ import {
   getArtworkMeta,
   getAutoArtworkId,
   getDailyDongHoArtworkId,
+  getDailyProvinceArtworkId,
   MUA_VIET_ARTWORKS,
+  PROVINCE_ARTWORKS,
 } from "../data/artworks";
 import type { DayDetails } from "../lib/almanac";
 import { getFastingDayInfo, getMoonPhase } from "../lib/astronomy";
@@ -41,7 +43,9 @@ export function TearOffCalendarCard({
       ? autoArt
       : selectedArtId === "dong-ho"
         ? getDailyDongHoArtworkId(details.jd)
-        : selectedArtId;
+        : selectedArtId === "tinh-thanh"
+          ? getDailyProvinceArtworkId(details.jd)
+          : selectedArtId;
   const artMeta = getArtworkMeta(resolvedArtId);
   const moon = getMoonPhase(details.solar.day, details.solar.month, details.solar.year);
   const lunarDaysCount = getDaysInLunarMonth(
@@ -91,16 +95,26 @@ export function TearOffCalendarCard({
           >
             <option value="auto">{lang === "en" ? "Auto artwork" : "Tranh theo mùa"}</option>
             <option value="dong-ho">
-              {lang === "en" ? "Daily Đông Hồ rotation" : "Tranh Đông Hồ (đổi mỗi ngày)"}
+              {lang === "en" ? "Daily Đông Hồ rotation (40)" : "40 Tranh Đông Hồ (đổi mỗi ngày)"}
             </option>
-            <optgroup label={lang === "en" ? "Đông Hồ Folk Paintings" : "Tranh Đông Hồ Việt Nam"}>
+            <option value="tinh-thanh">
+              {lang === "en" ? "Daily 64 Provinces rotation" : "64 Tỉnh thành cũ (đổi mỗi ngày)"}
+            </option>
+            <optgroup label={lang === "en" ? "Đông Hồ Folk Paintings (40)" : "Tranh Đông Hồ Việt Nam (40)"}>
               {DONG_HO_ARTWORKS.map((a) => (
                 <option key={a.id} value={a.id}>
                   {lang === "en" ? a.titleEn : a.titleVi}
                 </option>
               ))}
             </optgroup>
-            <optgroup label={lang === "en" ? "Vietnamese Heritage" : "Cảnh Sắc & Lễ Hội Việt"}>
+            <optgroup label={lang === "en" ? "64 Historical Provinces (64)" : "64 Tỉnh Thành Việt Nam Cũ (64)"}>
+              {PROVINCE_ARTWORKS.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {lang === "en" ? a.titleEn : a.titleVi}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label={lang === "en" ? "Vietnamese Heritage (8)" : "Cảnh Sắc & Lễ Hội Việt (8)"}>
               {MUA_VIET_ARTWORKS.map((a) => (
                 <option key={a.id} value={a.id}>
                   {lang === "en" ? a.titleEn : a.titleVi}

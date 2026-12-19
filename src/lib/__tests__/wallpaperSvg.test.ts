@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  ARTWORKS,
   ARTWORK_IDS,
   DONG_HO_ARTWORKS,
   getDailyDongHoArtworkId,
+  getDailyProvinceArtworkId,
+  PROVINCE_ARTWORKS,
 } from "../../data/artworks";
 import { getDayDetails } from "../almanac";
 import {
@@ -94,7 +97,7 @@ describe("Lock Screen Wallpaper SVG Generator", () => {
     expect(badSvg).not.toContain("onload=");
   });
 
-  it("renders Đông Hồ scallop-shell paper theme with woodblock border", () => {
+  it("renders Đông Hồ scallop-shell paper theme with woodblock border and cinnabar sticker ink", () => {
     const svg = buildWallpaperSvg(
       { ...baseConfig, theme: "dong-ho", artId: "dh-dam-cuoi-chuot" },
       details
@@ -102,20 +105,39 @@ describe("Lock Screen Wallpaper SVG Generator", () => {
     expect(svg).toContain('id="diepShimmer"');
     expect(svg).toContain('stroke="#A81D1A"');
     expect(svg).toContain('stroke="#C48A20"');
+    expect(svg).toContain('fill="#9E221D"');
   });
 
-  it("registers all 8 Đông Hồ artworks and rotates deterministically across 8 days", () => {
-    expect(DONG_HO_ARTWORKS).toHaveLength(8);
+  it("registers all 40 Đông Hồ and 64 historical province artworks (112 total) with full rotation", () => {
+    expect(DONG_HO_ARTWORKS).toHaveLength(40);
+    expect(PROVINCE_ARTWORKS).toHaveLength(64);
+    expect(ARTWORKS).toHaveLength(112);
+    expect(ARTWORK_IDS.size).toBe(112);
+    expect(PROVINCE_ARTWORKS.some((p) => p.id === "vn-ha-tay")).toBe(true);
+
+    const bacCount = PROVINCE_ARTWORKS.filter((p) => p.region === "bac").length;
+    const trungCount = PROVINCE_ARTWORKS.filter((p) => p.region === "trung").length;
+    const namCount = PROVINCE_ARTWORKS.filter((p) => p.region === "nam").length;
+    expect(bacCount).toBe(26);
+    expect(trungCount).toBe(19);
+    expect(namCount).toBe(19);
+
     for (const art of DONG_HO_ARTWORKS) {
       expect(ARTWORK_IDS.has(art.id)).toBe(true);
       expect(art.collection).toBe("dong-ho");
       expect(art.meaningVi).toBeTruthy();
       expect(art.meaningEn).toBeTruthy();
     }
-    const seen = new Set<string>();
-    for (let i = 0; i < 8; i++) {
-      seen.add(getDailyDongHoArtworkId(details.jd + i));
+    const seenDh = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      seenDh.add(getDailyDongHoArtworkId(details.jd + i));
     }
-    expect(seen.size).toBe(8);
+    expect(seenDh.size).toBe(40);
+
+    const seenProv = new Set<string>();
+    for (let i = 0; i < 64; i++) {
+      seenProv.add(getDailyProvinceArtworkId(details.jd + i));
+    }
+    expect(seenProv.size).toBe(64);
   });
 });
