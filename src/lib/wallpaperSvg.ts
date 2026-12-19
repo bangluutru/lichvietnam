@@ -47,6 +47,7 @@ export const WALLPAPER_TEMPLATES: readonly WallpaperTemplateMeta[] = [
 
 export type WallpaperThemeId =
   | "giay-do"
+  | "dong-ho"
   | "son-son"
   | "thuy-mac"
   | "pastel"
@@ -88,6 +89,24 @@ export const WALLPAPER_THEMES: readonly WallpaperThemePalette[] = [
     rule: "#B73A2C",
     stickerColor: "#FFFFFF",
     cardBg: "rgba(255,250,240,0.68)",
+    isDark: false,
+  },
+  {
+    id: "dong-ho",
+    nameVi: "Giấy Điệp Đông Hồ",
+    nameEn: "Đông Hồ Scallop Paper",
+    bgTop: "#ECD9A6",
+    bgMid: "#F5E7BF",
+    bgBottom: "#E3CA8E",
+    accent: "#A81D1A",
+    accentSoft: "#C48A20",
+    ribbonBg: "#A81D1A",
+    ribbonText: "#FFF7E2",
+    ink: "#1E1814",
+    muted: "#534132",
+    rule: "#A81D1A",
+    stickerColor: "#FFFFFF",
+    cardBg: "rgba(255,248,232,0.72)",
     isDark: false,
   },
   {
@@ -492,12 +511,27 @@ export function buildWallpaperSvg(
     `;
   }
 
+  const isDongHoTheme = config.theme === "dong-ho" && !hasBgPhoto;
+  const dongHoBorderMarkup = isDongHoTheme
+    ? `<g opacity="0.72" fill="none">
+    <rect x="42" y="42" width="${W - 84}" height="${H - 84}" rx="18" stroke="#A81D1A" stroke-width="4" />
+    <rect x="58" y="58" width="${W - 116}" height="${H - 116}" rx="12" stroke="#C48A20" stroke-width="2" />
+    <path d="M42 108 H108 V42 M${W - 42} 108 H${W - 108} V42 M42 ${H - 108} H108 V${H - 42} M${W - 42} ${H - 108} H${W - 108} V${H - 42}" stroke="#A81D1A" stroke-width="3" />
+    <rect x="70" y="70" width="22" height="22" stroke="#A81D1A" stroke-width="2.2" />
+    <rect x="${W - 92}" y="70" width="22" height="22" stroke="#A81D1A" stroke-width="2.2" />
+    <rect x="70" y="${H - 92}" width="22" height="22" stroke="#A81D1A" stroke-width="2.2" />
+    <rect x="${W - 92}" y="${H - 92}" width="22" height="22" stroke="#A81D1A" stroke-width="2.2" />
+  </g>`
+    : "";
+
   const bgLayerMarkup = bgUri
     ? `<image href="${escapeXml(bgUri)}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice" />
   <rect width="${W}" height="${H}" fill="#000000" opacity="${bgDimOpacity.toFixed(2)}" />
   <rect width="${W}" height="${H}" fill="url(#photoScrim)" />`
     : `<rect width="${W}" height="${H}" fill="url(#paperBg)" />
-  <rect width="${W}" height="${H}" fill="url(#vignette)" />`;
+  ${isDongHoTheme ? `<rect width="${W}" height="${H}" fill="url(#diepShimmer)" />` : ""}
+  <rect width="${W}" height="${H}" fill="url(#vignette)" />
+  ${dongHoBorderMarkup}`;
 
   const topLineColor = hasBgPhoto ? "#FFFFFF" : palette.isDark ? "#F9EED2" : "#5A4738";
 
@@ -507,6 +541,12 @@ export function buildWallpaperSvg(
       <stop offset="0%" stop-color="${palette.bgTop}" />
       <stop offset="48%" stop-color="${palette.bgMid}" />
       <stop offset="100%" stop-color="${palette.bgBottom}" />
+    </linearGradient>
+    <linearGradient id="diepShimmer" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFDF2" stop-opacity="0.22" />
+      <stop offset="32%" stop-color="#C48A20" stop-opacity="0.06" />
+      <stop offset="56%" stop-color="#FFFDF2" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#A81D1A" stop-opacity="0.05" />
     </linearGradient>
     <linearGradient id="photoScrim" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#000000" stop-opacity="0.46" />

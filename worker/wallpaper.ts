@@ -1,6 +1,6 @@
 import { Resvg, initResvg } from "@cf-wasm/resvg/workerd";
 import { getDayDetails } from "../src/lib/almanac";
-import { ARTWORK_IDS, getAutoArtworkId } from "../src/data/artworks";
+import { ARTWORK_IDS, getAutoArtworkId, getDailyDongHoArtworkId } from "../src/data/artworks";
 import { resolveEventOccurrence, type EventItem } from "../src/lib/events";
 import { getTodayVietnam } from "../src/lib/lunar";
 import {
@@ -152,9 +152,11 @@ export async function handleWallpaperRequest(
   const theme = getThemePalette(url.searchParams.get("theme") || "giay-do").id;
   const rawArt = url.searchParams.get("art") || "auto";
   const artId =
-    rawArt === "auto" || !ARTWORK_IDS.has(rawArt)
-      ? getAutoArtworkId(details.lunar.month, details.lunar.day)
-      : rawArt;
+    rawArt === "dong-ho"
+      ? getDailyDongHoArtworkId(details.jd)
+      : rawArt === "auto" || !ARTWORK_IDS.has(rawArt)
+        ? getAutoArtworkId(details.lunar.month, details.lunar.day)
+        : rawArt;
 
   const greeting = (url.searchParams.get("greeting") || "").trim().slice(0, 42);
   const stickers = (url.searchParams.get("stickers") || "")

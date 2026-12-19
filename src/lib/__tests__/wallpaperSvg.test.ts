@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import {
+  ARTWORK_IDS,
+  DONG_HO_ARTWORKS,
+  getDailyDongHoArtworkId,
+} from "../../data/artworks";
 import { getDayDetails } from "../almanac";
 import {
   buildWallpaperSvg,
@@ -87,5 +92,30 @@ describe("Lock Screen Wallpaper SVG Generator", () => {
     });
     expect(badSvg).not.toContain("javascript:");
     expect(badSvg).not.toContain("onload=");
+  });
+
+  it("renders Đông Hồ scallop-shell paper theme with woodblock border", () => {
+    const svg = buildWallpaperSvg(
+      { ...baseConfig, theme: "dong-ho", artId: "dh-dam-cuoi-chuot" },
+      details
+    );
+    expect(svg).toContain('id="diepShimmer"');
+    expect(svg).toContain('stroke="#A81D1A"');
+    expect(svg).toContain('stroke="#C48A20"');
+  });
+
+  it("registers all 8 Đông Hồ artworks and rotates deterministically across 8 days", () => {
+    expect(DONG_HO_ARTWORKS).toHaveLength(8);
+    for (const art of DONG_HO_ARTWORKS) {
+      expect(ARTWORK_IDS.has(art.id)).toBe(true);
+      expect(art.collection).toBe("dong-ho");
+      expect(art.meaningVi).toBeTruthy();
+      expect(art.meaningEn).toBeTruthy();
+    }
+    const seen = new Set<string>();
+    for (let i = 0; i < 8; i++) {
+      seen.add(getDailyDongHoArtworkId(details.jd + i));
+    }
+    expect(seen.size).toBe(8);
   });
 });

@@ -1,4 +1,10 @@
-import { ARTWORKS, getArtworkMeta, getAutoArtworkId } from "../data/artworks";
+import {
+  DONG_HO_ARTWORKS,
+  getArtworkMeta,
+  getAutoArtworkId,
+  getDailyDongHoArtworkId,
+  MUA_VIET_ARTWORKS,
+} from "../data/artworks";
 import type { DayDetails } from "../lib/almanac";
 import { getFastingDayInfo, getMoonPhase } from "../lib/astronomy";
 import { t, type Lang } from "../lib/i18n";
@@ -30,7 +36,13 @@ export function TearOffCalendarCard({
   bgPhotoUrl,
 }: TearOffCalendarCardProps) {
   const autoArt = getAutoArtworkId(details.lunar.month, details.lunar.day);
-  const artMeta = getArtworkMeta(selectedArtId === "auto" ? autoArt : selectedArtId);
+  const resolvedArtId =
+    selectedArtId === "auto"
+      ? autoArt
+      : selectedArtId === "dong-ho"
+        ? getDailyDongHoArtworkId(details.jd)
+        : selectedArtId;
+  const artMeta = getArtworkMeta(resolvedArtId);
   const moon = getMoonPhase(details.solar.day, details.solar.month, details.solar.year);
   const lunarDaysCount = getDaysInLunarMonth(
     details.lunar.month,
@@ -78,11 +90,23 @@ export function TearOffCalendarCard({
             onChange={(e) => onChangeArt(e.target.value)}
           >
             <option value="auto">{lang === "en" ? "Auto artwork" : "Tranh theo mùa"}</option>
-            {ARTWORKS.map((a) => (
-              <option key={a.id} value={a.id}>
-                {lang === "en" ? a.titleEn : a.titleVi}
-              </option>
-            ))}
+            <option value="dong-ho">
+              {lang === "en" ? "Daily Đông Hồ rotation" : "Tranh Đông Hồ (đổi mỗi ngày)"}
+            </option>
+            <optgroup label={lang === "en" ? "Đông Hồ Folk Paintings" : "Tranh Đông Hồ Việt Nam"}>
+              {DONG_HO_ARTWORKS.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {lang === "en" ? a.titleEn : a.titleVi}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label={lang === "en" ? "Vietnamese Heritage" : "Cảnh Sắc & Lễ Hội Việt"}>
+              {MUA_VIET_ARTWORKS.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {lang === "en" ? a.titleEn : a.titleVi}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </div>
         <button type="button" className="btn btn-sm" onClick={onNextDay} aria-label={t(lang, "nextDay")}>

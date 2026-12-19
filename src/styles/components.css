@@ -1416,6 +1416,28 @@
   display: block;
 }
 
+/* === Đông Hồ Folk Painting Collection === */
+.dongho-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-tint-gold);
+  border: 1.5px solid var(--gold-300);
+}
+
+.artwork-meaning-note {
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  background: var(--surface-subtle);
+  border-left: 3px solid var(--crimson-600);
+  padding: 8px 11px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
 /* Brand-consistent form fallback per Modern Web Guidance */
 @supports not (accent-color: var(--brand-accent)) {
   input[type="range"] {

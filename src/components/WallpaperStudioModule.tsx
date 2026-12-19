@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { ARTWORKS, getAutoArtworkId } from "../data/artworks";
+import {
+  ARTWORKS,
+  DONG_HO_ARTWORKS,
+  getArtworkMeta,
+  getAutoArtworkId,
+  getDailyDongHoArtworkId,
+  MUA_VIET_ARTWORKS,
+} from "../data/artworks";
 import { STICKERS } from "../data/stickers";
 import { getDayDetails } from "../lib/almanac";
 import { resolveEventOccurrence, type EventItem } from "../lib/events";
@@ -72,6 +79,7 @@ export function WallpaperStudioModule({
   const [device, setDevice] = useState<WallpaperDeviceId>("16");
   const [theme, setTheme] = useState<WallpaperThemeId>("giay-do");
   const [artChoice, setArtChoice] = useState<string>(initialArtId);
+  const [artFilter, setArtFilter] = useState<"all" | "dong-ho" | "mua-viet">("all");
   const [customPhotoUri, setCustomPhotoUri] = useState<string | null>(null);
   const [selectedBgId, setSelectedBgId] = useState<string | null>(null);
   const [bgDimPercent, setBgDimPercent] = useState<number>(34);
@@ -94,7 +102,33 @@ export function WallpaperStudioModule({
   const effectiveArtId =
     artChoice === "auto"
       ? getAutoArtworkId(details.lunar.month, details.lunar.day)
-      : artChoice;
+      : artChoice === "dong-ho"
+        ? getDailyDongHoArtworkId(details.jd)
+        : artChoice;
+
+  const activeArtMeta = useMemo(() => getArtworkMeta(effectiveArtId), [effectiveArtId]);
+  const visibleArtworks = useMemo(
+    () =>
+      artFilter === "dong-ho"
+        ? DONG_HO_ARTWORKS
+        : artFilter === "mua-viet"
+          ? MUA_VIET_ARTWORKS
+          : ARTWORKS,
+    [artFilter]
+  );
+
+  const applyDongHoPack = () => {
+    setTheme("dong-ho");
+    setArtFilter("dong-ho");
+    setCustomPhotoUri(null);
+    setSelectedBgId(null);
+    if (!artChoice.startsWith("dh-") && artChoice !== "dong-ho") {
+      setArtChoice("dh-dam-cuoi-chuot");
+    }
+    if (greeting === "Bình an mỗi ngày") {
+      setGreeting("Phúc Lộc An Khang");
+    }
+  };
 
   useEffect(() => {
     if (customPhotoUri) {
@@ -582,6 +616,52 @@ export function WallpaperStudioModule({
               </div>
             </div>
 
+            <div className="dongho-banner">
+              <div>
+                <strong style={{ color: "var(--crimson-700)", fontSize: "0.9rem" }}>
+                  {lang === "en" ? "Đông Hồ Folk Woodblock Collection" : "Bộ sưu tập Tranh Đông Hồ Việt Nam"}
+                </strong>
+                <div style={{ fontSize: "0.78rem", color: "var(--ink-secondary)" }}>
+                  {lang === "en"
+                    ? "8 iconic woodblock prints on luminous scallop-shell paper frame."
+                    : "8 bức tranh dân gian khắc gỗ kèm khung Giấy Điệp truyền thống & chế độ đổi tranh mỗi ngày."}
+                </div>
+              </div>
+              <button type="button" className="btn btn-sm btn-primary" onClick={applyDongHoPack}>
+                {lang === "en" ? "Apply Đông Hồ Pack" : "Dùng bộ hình nền Đông Hồ"}
+              </button>
+            </div>
+
+            <div className="subtabs" role="tablist" aria-label={lang === "en" ? "Artwork collections" : "Bộ sưu tập tranh"} style={{ marginBottom: 6 }}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={artFilter === "all"}
+                className="subtab-btn"
+                onClick={() => setArtFilter("all")}
+              >
+                {lang === "en" ? `All (${ARTWORKS.length})` : `Tất cả (${ARTWORKS.length})`}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={artFilter === "dong-ho"}
+                className="subtab-btn"
+                onClick={() => setArtFilter("dong-ho")}
+              >
+                {lang === "en" ? `Đông Hồ (${DONG_HO_ARTWORKS.length})` : `Tranh Đông Hồ (${DONG_HO_ARTWORKS.length})`}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={artFilter === "mua-viet"}
+                className="subtab-btn"
+                onClick={() => setArtFilter("mua-viet")}
+              >
+                {lang === "en" ? `Heritage (${MUA_VIET_ARTWORKS.length})` : `Cảnh Sắc Việt (${MUA_VIET_ARTWORKS.length})`}
+              </button>
+            </div>
+
             <div className="picker-grid">
               <button
                 type="button"
@@ -594,7 +674,18 @@ export function WallpaperStudioModule({
               >
                 <span>{lang === "en" ? "Auto by Season" : "Tự động theo mùa"}</span>
               </button>
-              {ARTWORKS.map((art) => (
+              <button
+                type="button"
+                className="picker-tile"
+                aria-pressed={!customPhotoUri && artChoice === "dong-ho"}
+                onClick={() => {
+                  setCustomPhotoUri(null);
+                  setArtChoice("dong-ho");
+                }}
+              >
+                <span>{lang === "en" ? "Daily Đông Hồ" : "Đông Hồ đổi mỗi ngày"}</span>
+              </button>
+              {visibleArtworks.map((art) => (
                 <button
                   key={art.id}
                   type="button"
@@ -605,11 +696,18 @@ export function WallpaperStudioModule({
                     setArtChoice(art.id);
                   }}
                 >
-                  <img src={art.src} alt="" width="46" height="36" style={{ objectFit: "contain" }} />
+                  <img src={art.src} alt="" width="54" height="40" style={{ objectFit: "contain" }} />
                   <span style={{ fontSize: "0.72rem" }}>{lang === "en" ? art.titleEn : art.titleVi}</span>
                 </button>
               ))}
             </div>
+
+            {!customPhotoUri && (
+              <p className="artwork-meaning-note">
+                <strong>{lang === "en" ? activeArtMeta.titleEn : activeArtMeta.titleVi}:</strong>{" "}
+                {lang === "en" ? activeArtMeta.meaningEn : activeArtMeta.meaningVi}
+              </p>
+            )}
 
             <div className="field-group">
               <label className="field-label" htmlFor="studio-greeting">

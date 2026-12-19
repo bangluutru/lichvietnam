@@ -28,6 +28,9 @@ describe("Lịch Việt Nam v2 App", () => {
     expect(
       document.querySelector('input[type="file"][accept="image/*"][capture="environment"]')
     ).not.toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /Tranh Đông Hồ/i }));
+    expect(screen.getByRole("button", { name: /Đám Cưới Chuột/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Lợn Đàn/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Ngày Tốt" })[0]!);
     expect(
