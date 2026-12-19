@@ -1,4 +1,4 @@
-import { Resvg, initResvg, resvgWasmModule } from "@cf-wasm/resvg/workerd";
+import { Resvg, initResvg } from "@cf-wasm/resvg/workerd";
 import { getDayDetails } from "../src/lib/almanac";
 import { ARTWORK_IDS, getAutoArtworkId } from "../src/data/artworks";
 import { resolveEventOccurrence, type EventItem } from "../src/lib/events";
@@ -20,7 +20,6 @@ interface Env {
   EDGE_GUARD_SECRET?: string;
 }
 
-let wasmReadyPromise: Promise<void> | null = null;
 let fontBuffersPromise: Promise<Uint8Array[]> | null = null;
 const artDataUriCache = new Map<string, string>();
 
@@ -35,13 +34,7 @@ function arrayBufferToBase64(buf: ArrayBuffer): string {
 }
 
 async function ensureWasmReady(): Promise<void> {
-  if (!wasmReadyPromise) {
-    wasmReadyPromise = initResvg(resvgWasmModule).catch((err: unknown) => {
-      wasmReadyPromise = null;
-      throw err;
-    });
-  }
-  return wasmReadyPromise;
+  await initResvg.ensure();
 }
 
 async function loadFonts(origin: string, env: Env): Promise<Uint8Array[]> {
@@ -212,10 +205,11 @@ export async function handleWallpaperRequest(
     const svg = buildWallpaperSvg(config, details, { artDataUri });
     const renderWidth = Math.min(device.renderWidth, 1200);
 
-    const resvg = new Resvg(svg, {
+    const resvg = await Resvg.async(svg, {
       fitTo: { mode: "width", value: renderWidth },
       font: {
         fontBuffers,
+        loadSystemFonts: false,
         defaultFontFamily: "Noto Serif",
         sansSerifFamily: "Be Vietnam Pro",
         serifFamily: "Noto Serif",

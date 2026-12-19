@@ -234,7 +234,6 @@ export function buildWallpaperSvg(
   const palette = getThemePalette(config.theme);
   const W = 1179;
   const H = 2556;
-  const safeGreeting = escapeXml(config.greeting.trim().slice(0, 42));
   const isEn = config.lang === "en";
   const topDateText = isEn
     ? `${details.weekdayName}, ${details.solar.day}/${details.solar.month}`
@@ -248,26 +247,32 @@ export function buildWallpaperSvg(
     ? WEEKDAY_EN[details.weekdayIndex] ?? "DAY"
     : details.weekdayName.toUpperCase();
 
+  const rawGreeting = config.greeting.trim().slice(0, 42);
+  const safeGreeting = escapeXml(rawGreeting);
   const stickerIds = config.stickers.filter((id) => STICKER_MAP.has(id)).slice(0, 3);
-  const stickerRowWidth = stickerIds.length * 108;
-  const greetingTotalOffset = safeGreeting ? 130 : 0;
-  const stickerRowStartX = (W - stickerRowWidth) / 2 + (safeGreeting ? 120 : 0);
+  const fontSize = rawGreeting.length > 18 ? 48 : 58;
+  const estGreetingW =
+    rawGreeting.length > 0 ? Math.min(640, rawGreeting.length * (fontSize * 0.62)) : 0;
+  const stickerSlot = 98;
+  const stickersW = stickerIds.length * stickerSlot;
+  const gap = estGreetingW > 0 && stickersW > 0 ? 36 : 0;
+  const totalRowW = estGreetingW + gap + stickersW;
+  const rowStartX = Math.max(96, Math.round((W - totalRowW) / 2));
 
   const stickersMarkup = stickerIds
     .map((id, idx) => {
       const st = STICKER_MAP.get(id);
       if (!st) return "";
-      const sx = Math.round(stickerRowStartX + idx * 108);
-      const sy = 790;
+      const sx = Math.round(rowStartX + estGreetingW + gap + idx * stickerSlot);
+      const sy = 788;
       const body = st.body.replaceAll("currentColor", palette.stickerColor);
-      return `<g transform="translate(${sx},${sy}) scale(3.5)">${body}</g>`;
+      return `<g transform="translate(${sx},${sy}) scale(3.4)">${body}</g>`;
     })
     .join("");
 
   const greetingMarkup = safeGreeting
-    ? `<text x="${Math.round(W / 2 - (stickerIds.length > 0 ? stickerRowWidth * 0.42 : 0))}" y="852" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-weight="700" font-size="68" fill="${palette.stickerColor}" opacity="0.96">${safeGreeting}</text>`
+    ? `<text x="${rowStartX}" y="848" text-anchor="start" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="${fontSize}" fill="${palette.stickerColor}" opacity="0.96">${safeGreeting}</text>`
     : "";
-  void greetingTotalOffset;
 
   const artUri = options.artDataUri;
   const artSection = artUri

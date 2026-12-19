@@ -42,4 +42,18 @@ describe("Lock Screen Wallpaper SVG Generator", () => {
     expect(svg).not.toContain("<script>");
     expect(svg).toContain("&lt;script&gt;");
   });
+
+  it("positions stickers cleanly to the right of the greeting without overlap", () => {
+    const svg = buildWallpaperSvg(
+      { ...baseConfig, greeting: "LichVietNam", stickers: ["heart", "shuttlecock"] },
+      details
+    );
+    const greetMatch = svg.match(/<text x="(\d+)" y="848"[^>]*>LichVietNam<\/text>/);
+    const stickerMatch = svg.match(/<g transform="translate\((\d+),788\)/);
+    expect(greetMatch).not.toBeNull();
+    expect(stickerMatch).not.toBeNull();
+    const greetX = Number(greetMatch![1]);
+    const stickerX = Number(stickerMatch![1]);
+    expect(stickerX - greetX).toBeGreaterThan(200);
+  });
 });
