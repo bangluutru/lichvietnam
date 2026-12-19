@@ -5,7 +5,7 @@ import { getDayDetails } from "../lib/almanac";
 import { resolveEventOccurrence, type EventItem } from "../lib/events";
 import { t, type Lang } from "../lib/i18n";
 import type { SolarDate } from "../lib/lunar";
-import { resizeImageFileToDataUrl } from "../lib/photoDb";
+import { resizeImageFileToDataUrl, type StoredPhoto } from "../lib/photoDb";
 import {
   buildWallpaperSvg,
   getDeviceMeta,
@@ -24,6 +24,11 @@ interface WallpaperStudioModuleProps {
   events: EventItem[];
   lang: Lang;
   initialArtId?: string;
+  customBackgrounds?: StoredPhoto[];
+  onUploadBackground?: (file: File) => Promise<StoredPhoto | null>;
+  onDeleteBackground?: (id: string) => Promise<void>;
+  activeAppBgId?: string | null;
+  onApplyAppBackground?: (id: string | null) => void;
 }
 
 function parseSvgToPreviewDataUrl(svg: string): string {
@@ -52,6 +57,11 @@ export function WallpaperStudioModule({
   events,
   lang,
   initialArtId = "auto",
+  customBackgrounds = [],
+  onUploadBackground,
+  onDeleteBackground,
+  activeAppBgId = null,
+  onApplyAppBackground,
 }: WallpaperStudioModuleProps) {
   const details = useMemo(
     () => getDayDetails(selectedDate.day, selectedDate.month, selectedDate.year),
@@ -63,6 +73,12 @@ export function WallpaperStudioModule({
   const [theme, setTheme] = useState<WallpaperThemeId>("giay-do");
   const [artChoice, setArtChoice] = useState<string>(initialArtId);
   const [customPhotoUri, setCustomPhotoUri] = useState<string | null>(null);
+  const [selectedBgId, setSelectedBgId] = useState<string | null>(null);
+  const [bgDimPercent, setBgDimPercent] = useState<number>(34);
+  const [photoCardStyle, setPhotoCardStyle] = useState<"light-glass" | "dark-glass">("light-glass");
+  const [hideArtOnBgPhoto, setHideArtOnBgPhoto] = useState<boolean>(true);
+  const [bgError, setBgError] = useState<string | null>(null);
+  const [bgUploading, setBgUploading] = useState<boolean>(false);
   const [greeting, setGreeting] = useState("Bình an mỗi ngày");
   const [selectedStickers, setSelectedStickers] = useState<string[]>(["heart", "shuttlecock"]);
   const [linkedEventId, setLinkedEventId] = useState<string>("");
@@ -110,6 +126,11 @@ export function WallpaperStudioModule({
     return "";
   }, [customEventText, linkedEvent, todaySolar, lang]);
 
+  const activeBgPhoto = useMemo(
+    () => (selectedBgId ? customBackgrounds.find((b) => b.id === selectedBgId) ?? null : null),
+    [customBackgrounds, selectedBgId]
+  );
+
   const svgMarkup = useMemo(
     () =>
       buildWallpaperSvg(
@@ -127,7 +148,13 @@ export function WallpaperStudioModule({
           lang,
         },
         details,
-        { artDataUri }
+        {
+          artDataUri,
+          bgPhotoDataUri: activeBgPhoto?.dataUrl,
+          bgDimOpacity: bgDimPercent / 100,
+          hideArtOnBgPhoto,
+          photoCardStyle,
+        }
       ),
     [
       template,
@@ -143,6 +170,10 @@ export function WallpaperStudioModule({
       lang,
       details,
       artDataUri,
+      activeBgPhoto,
+      bgDimPercent,
+      hideArtOnBgPhoto,
+      photoCardStyle,
     ]
   );
 
@@ -162,10 +193,29 @@ export function WallpaperStudioModule({
     try {
       const dataUrl = await resizeImageFileToDataUrl(file, 840);
       setCustomPhotoUri(dataUrl);
-    } catch {
-      // ignore invalid files
+      setBgError(null);
+    } catch (err) {
+      setBgError(err instanceof Error ? err.message : "Không thể tải ảnh lên.");
     }
     e.target.value = "";
+  };
+
+  const handleUploadBgPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !onUploadBackground) return;
+    setBgError(null);
+    setBgUploading(true);
+    try {
+      const saved = await onUploadBackground(file);
+      if (saved) {
+        setSelectedBgId(saved.id);
+      }
+    } catch (err) {
+      setBgError(err instanceof Error ? err.message : "Không thể xử lý ảnh nền.");
+    } finally {
+      setBgUploading(false);
+      e.target.value = "";
+    }
   };
 
   const handleDownloadPng = async () => {
@@ -359,6 +409,164 @@ export function WallpaperStudioModule({
           </article>
 
           <article className="card" style={{ display: "grid", gap: 12 }}>
+            <div className="card-header" style={{ marginBottom: 2 }}>
+              <h2 className="section-title">
+                {lang === "en"
+                  ? "Full-screen Photo / Camera Background"
+                  : "Ảnh nền bằng ảnh chụp / thư viện của bạn (Toàn màn hình)"}
+              </h2>
+              {selectedBgId && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setSelectedBgId(null)}
+                >
+                  {lang === "en" ? "Use theme color" : "Dùng nền màu chủ đề"}
+                </button>
+              )}
+            </div>
+
+            <div className="tag-row">
+              <label className="btn btn-sm btn-primary" style={{ cursor: "pointer" }}>
+                <span>
+                  {bgUploading
+                    ? "..."
+                    : lang === "en"
+                      ? "Take photo (Camera)"
+                      : "Chụp ảnh làm nền"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="visually-hidden"
+                  onChange={handleUploadBgPhoto}
+                  disabled={bgUploading}
+                />
+              </label>
+              <label className="btn btn-sm btn-gold" style={{ cursor: "pointer" }}>
+                <span>{lang === "en" ? "Choose from gallery" : "Chọn ảnh từ thư viện"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="visually-hidden"
+                  onChange={handleUploadBgPhoto}
+                  disabled={bgUploading}
+                />
+              </label>
+              {activeBgPhoto && onApplyAppBackground && (
+                <button
+                  type="button"
+                  className={`btn btn-sm ${activeAppBgId === activeBgPhoto.id ? "btn-gold" : ""}`}
+                  onClick={() => onApplyAppBackground(activeBgPhoto.id)}
+                >
+                  {activeAppBgId === activeBgPhoto.id
+                    ? lang === "en"
+                      ? "Active on App"
+                      : "Đang làm nền Ứng dụng"
+                    : lang === "en"
+                      ? "Set as App background"
+                      : "Gắn ảnh vào nền Ứng dụng"}
+                </button>
+              )}
+            </div>
+
+            {bgError && (
+              <p role="alert" className="badge badge-danger" style={{ width: "fit-content" }}>
+                {bgError}
+              </p>
+            )}
+
+            {customBackgrounds.length > 0 && (
+              <div className="bg-gallery-grid" aria-label={lang === "en" ? "Saved backgrounds" : "Ảnh nền đã lưu trên máy"}>
+                {customBackgrounds.map((bg) => {
+                  const isSelected = selectedBgId === bg.id;
+                  return (
+                    <div key={bg.id} className={`bg-thumb-card ${isSelected ? "is-selected" : ""}`}>
+                      <button
+                        type="button"
+                        className="bg-thumb-select"
+                        aria-pressed={isSelected}
+                        aria-label={bg.caption || (lang === "en" ? "Select background photo" : "Chọn ảnh nền")}
+                        onClick={() => setSelectedBgId(bg.id)}
+                      >
+                        <img src={bg.dataUrl} alt={bg.caption || "Ảnh nền cá nhân"} className="bg-thumb-img" />
+                      </button>
+                      {onDeleteBackground && (
+                        <button
+                          type="button"
+                          className="photo-remove-btn"
+                          aria-label={lang === "en" ? "Delete saved photo" : "Xóa ảnh nền này"}
+                          onClick={() => {
+                            if (selectedBgId === bg.id) setSelectedBgId(null);
+                            void onDeleteBackground(bg.id);
+                          }}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeBgPhoto && (
+              <div className="filters-bar" style={{ paddingTop: 4 }}>
+                <div className="field-group">
+                  <label className="field-label" htmlFor="studio-bg-dim">
+                    {lang === "en" ? "Background dim" : "Độ dịu nền tối"}: {bgDimPercent}%
+                  </label>
+                  <input
+                    id="studio-bg-dim"
+                    type="range"
+                    min={10}
+                    max={75}
+                    step={1}
+                    value={bgDimPercent}
+                    onChange={(e) => setBgDimPercent(Number(e.target.value))}
+                  />
+                </div>
+                <div className="field-group">
+                  <span className="field-label">
+                    {lang === "en" ? "Calendar card style" : "Kiểu thẻ lịch kính mờ"}
+                  </span>
+                  <div className="tag-row">
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${photoCardStyle === "light-glass" ? "btn-primary" : ""}`}
+                      aria-pressed={photoCardStyle === "light-glass"}
+                      onClick={() => setPhotoCardStyle("light-glass")}
+                    >
+                      {lang === "en" ? "Light Glass" : "Kính sáng"}
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${photoCardStyle === "dark-glass" ? "btn-primary" : ""}`}
+                      aria-pressed={photoCardStyle === "dark-glass"}
+                      onClick={() => setPhotoCardStyle("dark-glass")}
+                    >
+                      {lang === "en" ? "Dark Glass" : "Kính tối"}
+                    </button>
+                  </div>
+                </div>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: "0.84rem" }}>
+                  <input
+                    type="checkbox"
+                    checked={hideArtOnBgPhoto}
+                    onChange={(e) => setHideArtOnBgPhoto(e.target.checked)}
+                  />
+                  <span>{lang === "en" ? "Hide center folk art" : "Ẩn tranh minh họa ở giữa"}</span>
+                </label>
+              </div>
+            )}
+
+            <p style={{ fontSize: "0.78rem", color: "var(--ink-muted)" }}>
+              {t(lang, "appBgPrivacyNote")}
+            </p>
+          </article>
+
+          <article className="card" style={{ display: "grid", gap: 12 }}>
             <div className="card-header" style={{ marginBottom: 4 }}>
               <h2 className="section-title">2. {lang === "en" ? "Artwork & Stickers" : "Tranh minh họa & Sticker Màn hình khóa"}</h2>
               <div className="tag-row">
@@ -534,11 +742,11 @@ export function WallpaperStudioModule({
                   : "Thêm tác vụ “Đặt hình nền” → chọn Màn hình khóa (tắt Xem trước)."}
               </li>
             </ol>
-            {customPhotoUri && (
+            {(customPhotoUri || activeBgPhoto) && (
               <p className="badge badge-gold">
                 {lang === "en"
-                  ? "Note: Personal uploaded photos stay on your device; Shortcuts uses the selected folk art."
-                  : "Lưu ý: Ảnh riêng tải lên chỉ lưu trên máy bạn để tải PNG thủ công; link Shortcuts sẽ dùng tranh mẫu."}
+                  ? "Note: Personal photos stay on your device for manual PNG download; Shortcuts uses the selected theme & folk art."
+                  : "Lưu ý: Ảnh chụp / ảnh riêng chỉ lưu trên máy bạn để tải PNG thủ công; link Shortcuts sẽ dùng màu chủ đề & tranh mẫu."}
               </p>
             )}
           </article>

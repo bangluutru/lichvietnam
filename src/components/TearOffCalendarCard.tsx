@@ -13,6 +13,7 @@ interface TearOffCalendarCardProps {
   onNextDay: () => void;
   onGoToday: () => void;
   onCreateWallpaper?: () => void;
+  bgPhotoUrl?: string;
 }
 
 const WEEKDAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -26,6 +27,7 @@ export function TearOffCalendarCard({
   onNextDay,
   onGoToday,
   onCreateWallpaper,
+  bgPhotoUrl,
 }: TearOffCalendarCardProps) {
   const autoArt = getAutoArtworkId(details.lunar.month, details.lunar.day);
   const artMeta = getArtworkMeta(selectedArtId === "auto" ? autoArt : selectedArtId);
@@ -43,8 +45,20 @@ export function TearOffCalendarCard({
       ? WEEKDAYS_EN[details.weekdayIndex] ?? details.weekdayName
       : details.weekdayName;
 
+  const cardStyle = bgPhotoUrl
+    ? {
+        backgroundImage: `linear-gradient(rgba(248, 237, 212, 0.84), rgba(243, 224, 183, 0.88)), url("${bgPhotoUrl}")`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+      }
+    : undefined;
+
   return (
-    <article className="card giaydo-card" aria-label={lang === "en" ? "Tear-off daily calendar" : "Tờ lịch xé giấy dó"}>
+    <article
+      className="card giaydo-card"
+      style={cardStyle}
+      aria-label={lang === "en" ? "Tear-off daily calendar" : "Tờ lịch xé giấy dó"}
+    >
       <div className="giaydo-topbar">
         <button type="button" className="btn btn-sm" onClick={onPrevDay} aria-label={t(lang, "prevDay")}>
           ‹

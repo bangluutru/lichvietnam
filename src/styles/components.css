@@ -1246,6 +1246,176 @@
   }
 }
 
+/* === Numerology (Pythagoras) === */
+.numerology-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  background: linear-gradient(135deg, var(--surface-tint-gold) 0%, var(--surface-card) 70%);
+  border-color: var(--gold-300);
+}
+
+@media (max-width: 640px) {
+  .numerology-hero {
+    grid-template-columns: 1fr;
+    justify-items: start;
+  }
+}
+
+.numerology-hero-badge {
+  width: 112px;
+  height: 112px;
+  border-radius: 26px;
+  background: var(--crimson-600);
+  color: #fff8eb;
+  border: 2px solid var(--gold-300);
+  display: grid;
+  place-content: center;
+  text-align: center;
+  box-shadow: 0 10px 24px rgb(156 29 27 / 0.24);
+  flex-shrink: 0;
+}
+
+.numerology-hero-caption {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--gold-300);
+}
+
+.numerology-hero-num {
+  font-family: var(--font-serif);
+  font-size: 3.1rem;
+  line-height: 1;
+}
+
+.numerology-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.numerology-cell {
+  position: relative;
+  min-block-size: 74px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-warm);
+  background: var(--surface-subtle);
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  text-align: center;
+}
+
+.numerology-cell.is-present {
+  background: var(--surface-tint-gold);
+  border-color: var(--gold-500);
+}
+
+.numerology-cell.is-empty {
+  opacity: 0.56;
+}
+
+.numerology-cell-index {
+  position: absolute;
+  top: 5px;
+  left: 7px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.numerology-cell-val {
+  font-family: var(--font-serif);
+  font-size: 1.4rem;
+  letter-spacing: 0.06em;
+  color: var(--crimson-700);
+}
+
+.numerology-cell.is-empty .numerology-cell-val {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.numerology-cell-count {
+  position: absolute;
+  bottom: 4px;
+  right: 7px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--gold-600);
+}
+
+.pinnacle-list {
+  display: grid;
+  gap: 10px;
+}
+
+.pinnacle-card {
+  border: 1px solid var(--border-warm);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  padding: 10px 12px;
+}
+
+.pinnacle-card.is-current {
+  border: 1.5px solid var(--crimson-600);
+  background: var(--surface-tint-red);
+}
+
+.numerology-py-ring {
+  min-width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--crimson-600);
+  color: #ffffff;
+  font-family: var(--font-serif);
+  font-size: 2.1rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--gold-300);
+  flex-shrink: 0;
+}
+
+/* === Custom User Photo Backgrounds === */
+.bg-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 8px;
+}
+
+.bg-thumb-card {
+  position: relative;
+  aspect-ratio: 9 / 14;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 2px solid var(--border-warm);
+  background: var(--surface-subtle);
+}
+
+.bg-thumb-card.is-selected {
+  border-color: var(--crimson-600);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--crimson-600) 28%, transparent);
+}
+
+.bg-thumb-select {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: block;
+}
+
+.bg-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 /* Brand-consistent form fallback per Modern Web Guidance */
 @supports not (accent-color: var(--brand-accent)) {
   input[type="range"] {

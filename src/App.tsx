@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AuspiciousModule } from "./components/AuspiciousModule";
 import { CalendarModule } from "./components/CalendarModule";
 import { HeaderNav, NAV_ITEMS, type AppTab } from "./components/HeaderNav";
-import { HoroscopeFengShuiHub } from "./components/HoroscopeFengShuiHub";
+import { HoroscopeFengShuiHub, type HoroscopeHubSub } from "./components/HoroscopeFengShuiHub";
 import { ModalDialog } from "./components/ModalDialog";
 import { TodayDashboard } from "./components/TodayDashboard";
 import { WallpaperStudioModule } from "./components/WallpaperStudioModule";
@@ -11,6 +11,13 @@ import { loadCityId, saveCityId } from "./lib/astronomy";
 import { loadEvents, saveEvents, type EventItem } from "./lib/events";
 import { loadLang, saveLang, t, type Lang } from "./lib/i18n";
 import { convertSolar2Lunar, getTodayVietnam, type SolarDate } from "./lib/lunar";
+import {
+  addCustomBackground,
+  deleteCustomBackground,
+  listCustomBackgrounds,
+  resizeImageFileToDataUrl,
+  type StoredPhoto,
+} from "./lib/photoDb";
 import { loadWidgetState, saveWidgetState, type WidgetState } from "./lib/widgets";
 
 type UiTheme = "giay-do" | "son-son" | "thuy-mac" | "pastel" | "dark-academia";
@@ -26,11 +33,40 @@ const UI_THEMES: readonly { id: UiTheme; labelVi: string; labelEn: string }[] = 
   { id: "dark-academia", labelVi: "Đêm Trăng / Dark Academia", labelEn: "Dark Academia" },
 ];
 
+const APP_BG_STORAGE_KEY = "lichvietnam_app_bg_v1";
+const APP_BG_DIM_STORAGE_KEY = "lichvietnam_app_bg_dim_v1";
+
 function getTabFromHash(): AppTab {
   if (typeof window === "undefined") return "hom-nay";
   const raw = window.location.hash.replace(/^#\/?/, "");
-  if (raw === "tu-vi" || raw === "phong-thuy") return "tu-vi-phong-thuy";
+  if (raw === "tu-vi" || raw === "phong-thuy" || raw === "than-so-hoc") return "tu-vi-phong-thuy";
   return VALID_TABS.has(raw as AppTab) ? (raw as AppTab) : "hom-nay";
+}
+
+function getAstroSubFromHash(): HoroscopeHubSub {
+  if (typeof window === "undefined") return "tu-vi";
+  const raw = window.location.hash.replace(/^#\/?/, "");
+  if (raw === "than-so-hoc") return "than-so-hoc";
+  if (raw === "phong-thuy") return "phong-thuy";
+  return "tu-vi";
+}
+
+function loadAppBgId(): string | null {
+  try {
+    return window.localStorage.getItem(APP_BG_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function loadAppBgDim(): number {
+  try {
+    const raw = Number(window.localStorage.getItem(APP_BG_DIM_STORAGE_KEY));
+    if (Number.isFinite(raw) && raw >= 40 && raw <= 92) return raw;
+  } catch {
+    // ignore
+  }
+  return 78;
 }
 
 function loadTheme(): UiTheme {
@@ -71,6 +107,42 @@ export function App() {
   const [selectedArtId, setSelectedArtId] = useState<string>("auto");
   const [themeDialogOpen, setThemeDialogOpen] = useState(false);
   const [giaLeInitialSub, setGiaLeInitialSub] = useState<"vankhan" | "sukien">("vankhan");
+  const [astroInitialSub, setAstroInitialSub] = useState<HoroscopeHubSub>(() => getAstroSubFromHash());
+  const [customBackgrounds, setCustomBackgrounds] = useState<StoredPhoto[]>([]);
+  const [activeAppBgId, setActiveAppBgId] = useState<string | null>(() => loadAppBgId());
+  const [appBgDim, setAppBgDim] = useState<number>(() => loadAppBgDim());
+  const [appBgError, setAppBgError] = useState<string | null>(null);
+  const [appBgBusy, setAppBgBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    listCustomBackgrounds().then((list) => {
+      if (active) setCustomBackgrounds(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (activeAppBgId) {
+        window.localStorage.setItem(APP_BG_STORAGE_KEY, activeAppBgId);
+      } else {
+        window.localStorage.removeItem(APP_BG_STORAGE_KEY);
+      }
+    } catch {
+      // ignore
+    }
+  }, [activeAppBgId]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(APP_BG_DIM_STORAGE_KEY, String(appBgDim));
+    } catch {
+      // ignore
+    }
+  }, [appBgDim]);
 
   useEffect(() => {
     const item = NAV_ITEMS.find((i) => i.id === activeTab);
@@ -111,10 +183,76 @@ export function App() {
   }, [colorScheme]);
 
   useEffect(() => {
-    const onHash = () => setActiveTab(getTabFromHash());
+    const onHash = () => {
+      setActiveTab(getTabFromHash());
+      const raw = window.location.hash.replace(/^#\/?/, "");
+      if (raw === "than-so-hoc" || raw === "phong-thuy" || raw === "tu-vi") {
+        setAstroInitialSub(raw);
+      }
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+
+  const handleUploadBackground = async (file: File): Promise<StoredPhoto | null> => {
+    const dataUrl = await resizeImageFileToDataUrl(file, 1440, 0.84);
+    const item: StoredPhoto = {
+      id: `bg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      dataUrl,
+      caption: file.name.slice(0, 32) || "Ảnh nền cá nhân",
+      createdAt: Date.now(),
+    };
+    await addCustomBackground(item);
+    const refreshed = await listCustomBackgrounds();
+    setCustomBackgrounds(refreshed);
+    return item;
+  };
+
+  const handleDeleteBackground = async (id: string): Promise<void> => {
+    await deleteCustomBackground(id);
+    const refreshed = await listCustomBackgrounds();
+    setCustomBackgrounds(refreshed);
+    if (activeAppBgId === id) {
+      setActiveAppBgId(null);
+    }
+  };
+
+  const handleThemeBgInput = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAppBgError(null);
+    setAppBgBusy(true);
+    try {
+      const saved = await handleUploadBackground(file);
+      if (saved) setActiveAppBgId(saved.id);
+    } catch (err) {
+      setAppBgError(err instanceof Error ? err.message : "Không thể xử lý ảnh nền.");
+    } finally {
+      setAppBgBusy(false);
+      e.target.value = "";
+    }
+  };
+
+  const activeAppBg = useMemo(
+    () => (activeAppBgId ? customBackgrounds.find((b) => b.id === activeAppBgId) ?? null : null),
+    [customBackgrounds, activeAppBgId]
+  );
+
+  const shellStyle = useMemo<React.CSSProperties | undefined>(() => {
+    if (!activeAppBg) return undefined;
+    const isDarkTheme =
+      colorScheme === "dark" ||
+      (colorScheme === "system" &&
+        (uiTheme === "dark-academia" || uiTheme === "son-son"));
+    const alpha = (appBgDim / 100).toFixed(2);
+    const veil = isDarkTheme ? `rgb(18 16 14 / ${alpha})` : `rgb(250 245 234 / ${alpha})`;
+    return {
+      backgroundImage: `linear-gradient(${veil}, ${veil}), url("${activeAppBg.dataUrl}")`,
+      backgroundSize: "cover",
+      backgroundPosition: "center",
+      backgroundAttachment: "fixed",
+    };
+  }, [activeAppBg, appBgDim, colorScheme, uiTheme]);
 
   const handleEventsChange = (next: EventItem[]) => {
     setEvents(next);
@@ -138,7 +276,7 @@ export function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${activeAppBg ? " has-custom-bg" : ""}`} style={shellStyle}>
       <HeaderNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -174,6 +312,7 @@ export function App() {
               setGiaLeInitialSub("sukien");
               setActiveTab("gia-le");
             }}
+            bgPhotoUrl={activeAppBg?.dataUrl}
           />
         )}
 
@@ -198,6 +337,11 @@ export function App() {
             events={events}
             lang={lang}
             initialArtId={selectedArtId}
+            customBackgrounds={customBackgrounds}
+            onUploadBackground={handleUploadBackground}
+            onDeleteBackground={handleDeleteBackground}
+            activeAppBgId={activeAppBgId}
+            onApplyAppBackground={setActiveAppBgId}
           />
         )}
 
@@ -212,7 +356,11 @@ export function App() {
         )}
 
         {activeTab === "tu-vi-phong-thuy" && (
-          <HoroscopeFengShuiHub todaySolar={todaySolar} lang={lang} />
+          <HoroscopeFengShuiHub
+            todaySolar={todaySolar}
+            lang={lang}
+            initialSub={astroInitialSub}
+          />
         )}
 
         {activeTab === "gia-le" && (
@@ -300,6 +448,96 @@ export function App() {
                 English
               </button>
             </div>
+          </div>
+
+          <div className="field-group" style={{ paddingTop: 10, borderTop: "1px solid var(--border-warm)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <span className="field-label">{t(lang, "appBgTitle")}</span>
+              {activeAppBgId && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setActiveAppBgId(null)}
+                >
+                  {t(lang, "appBgReset")}
+                </button>
+              )}
+            </div>
+            <div className="tag-row">
+              <label className="btn btn-sm btn-primary" style={{ cursor: "pointer" }}>
+                <span>{appBgBusy ? "..." : t(lang, "appBgTakePhoto")}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="visually-hidden"
+                  onChange={handleThemeBgInput}
+                  disabled={appBgBusy}
+                />
+              </label>
+              <label className="btn btn-sm btn-gold" style={{ cursor: "pointer" }}>
+                <span>{t(lang, "appBgUploadPhoto")}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="visually-hidden"
+                  onChange={handleThemeBgInput}
+                  disabled={appBgBusy}
+                />
+              </label>
+            </div>
+            {appBgError && (
+              <p role="alert" className="badge badge-danger" style={{ width: "fit-content" }}>
+                {appBgError}
+              </p>
+            )}
+            {customBackgrounds.length > 0 && (
+              <div className="bg-gallery-grid">
+                {customBackgrounds.map((bg) => (
+                  <div
+                    key={bg.id}
+                    className={`bg-thumb-card ${activeAppBgId === bg.id ? "is-selected" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className="bg-thumb-select"
+                      aria-pressed={activeAppBgId === bg.id}
+                      aria-label={bg.caption || "Chọn ảnh nền ứng dụng"}
+                      onClick={() => setActiveAppBgId(bg.id)}
+                    >
+                      <img src={bg.dataUrl} alt={bg.caption || "Ảnh nền"} className="bg-thumb-img" />
+                    </button>
+                    <button
+                      type="button"
+                      className="photo-remove-btn"
+                      aria-label={lang === "en" ? "Delete background" : "Xóa ảnh nền"}
+                      onClick={() => void handleDeleteBackground(bg.id)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {activeAppBg && (
+              <div className="field-group" style={{ marginTop: 4 }}>
+                <label className="field-label" htmlFor="app-bg-dim-range">
+                  {t(lang, "appBgOverlayLabel")}: {appBgDim}%
+                </label>
+                <input
+                  id="app-bg-dim-range"
+                  type="range"
+                  min={40}
+                  max={92}
+                  step={1}
+                  value={appBgDim}
+                  onChange={(e) => setAppBgDim(Number(e.target.value))}
+                />
+              </div>
+            )}
+            <p style={{ fontSize: "0.76rem", color: "var(--ink-muted)" }}>
+              {t(lang, "appBgPrivacyNote")}
+            </p>
           </div>
         </div>
       </ModalDialog>

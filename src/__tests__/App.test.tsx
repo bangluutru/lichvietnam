@@ -25,15 +25,22 @@ describe("Lịch Việt Nam v2 App", () => {
     expect(
       screen.getByRole("heading", { name: /Xưởng Hình Nền Màn Hình Khóa/i })
     ).toBeInTheDocument();
+    expect(
+      document.querySelector('input[type="file"][accept="image/*"][capture="environment"]')
+    ).not.toBeNull();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Ngày Tốt" })[0]!);
     expect(
       screen.getByRole("heading", { name: /Xem Ngày Tốt Xấu Theo Công Việc/i })
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Tử Vi & PT" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Tử Vi · TSH" })[0]!);
     expect(
       screen.getByRole("heading", { name: /Tử Vi Sao Hạn & Bát Trạch/i })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /Thần Số Học/i }));
+    expect(
+      screen.getByRole("heading", { name: /Thần Số Học Pythagoras/i })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: /La Bàn 24 Sơn/i }));
     expect(

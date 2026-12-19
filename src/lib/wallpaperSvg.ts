@@ -224,6 +224,10 @@ const WEEKDAY_EN = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRI
 export interface BuildWallpaperOptions {
   artDataUri?: string;
   quoteOverride?: string;
+  bgPhotoDataUri?: string;
+  bgDimOpacity?: number;
+  hideArtOnBgPhoto?: boolean;
+  photoCardStyle?: "light-glass" | "dark-glass";
 }
 
 export function buildWallpaperSvg(
@@ -231,7 +235,45 @@ export function buildWallpaperSvg(
   details: DayDetails,
   options: BuildWallpaperOptions = {}
 ): string {
-  const palette = getThemePalette(config.theme);
+  const basePalette = getThemePalette(config.theme);
+  const bgUri =
+    options.bgPhotoDataUri && options.bgPhotoDataUri.startsWith("data:image/")
+      ? options.bgPhotoDataUri
+      : undefined;
+  const hasBgPhoto = Boolean(bgUri);
+  const photoCardStyle = options.photoCardStyle ?? "light-glass";
+  const hideArtOnBgPhoto = options.hideArtOnBgPhoto ?? true;
+  const bgDimOpacity = Math.max(0, Math.min(0.78, options.bgDimOpacity ?? 0.34));
+
+  // When a full-bleed user photo is active, derive a high-contrast glass palette for cards & text
+  const palette: WallpaperThemePalette = hasBgPhoto
+    ? photoCardStyle === "dark-glass"
+      ? {
+          ...basePalette,
+          ink: "#F8FAFC",
+          muted: "#DCE5F0",
+          accent: "#F5D07A",
+          ribbonBg: "#E0AE4C",
+          ribbonText: "#1E1607",
+          rule: "#F5D07A",
+          stickerColor: "#FFFFFF",
+          cardBg: "rgba(15,23,36,0.72)",
+          isDark: true,
+        }
+      : {
+          ...basePalette,
+          ink: "#1E1712",
+          muted: "#4A3A2E",
+          accent: "#9C1D1B",
+          ribbonBg: "#9C1D1B",
+          ribbonText: "#FDF6E7",
+          rule: "#B73A2C",
+          stickerColor: "#FFFFFF",
+          cardBg: "rgba(255,252,245,0.82)",
+          isDark: false,
+        }
+    : basePalette;
+
   const W = 1179;
   const H = 2556;
   const isEn = config.lang === "en";
@@ -274,16 +316,29 @@ export function buildWallpaperSvg(
     ? `<text x="${rowStartX}" y="848" text-anchor="start" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="${fontSize}" fill="${palette.stickerColor}" opacity="0.96">${safeGreeting}</text>`
     : "";
 
-  const artUri = options.artDataUri;
-  const artSection = artUri
-    ? `<image href="${escapeXml(artUri)}" x="130" y="965" width="919" height="655" preserveAspectRatio="xMidYMid meet" />`
-    : `<rect x="170" y="1020" width="839" height="520" rx="28" fill="${palette.cardBg}" stroke="${palette.rule}" stroke-width="2" opacity="0.55" />`;
+  const shouldHideCenterArt = hasBgPhoto && hideArtOnBgPhoto;
+  const artUri = shouldHideCenterArt ? undefined : options.artDataUri;
+  const artSection = shouldHideCenterArt
+    ? ""
+    : artUri
+      ? `<image href="${escapeXml(artUri)}" x="130" y="965" width="919" height="655" preserveAspectRatio="xMidYMid meet" />`
+      : `<rect x="170" y="1020" width="839" height="520" rx="28" fill="${palette.cardBg}" stroke="${palette.rule}" stroke-width="2" opacity="0.55" />`;
+
+  const glassStroke =
+    photoCardStyle === "dark-glass" ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.75)";
+  const lichXeGlassBg = hasBgPhoto
+    ? `<rect x="64" y="1624" width="1051" height="568" rx="38" fill="${palette.cardBg}" stroke="${glassStroke}" stroke-width="2.5" />`
+    : "";
+  const thuyMacGlassBg = hasBgPhoto
+    ? `<rect x="76" y="1648" width="1027" height="548" rx="38" fill="${palette.cardBg}" stroke="${glassStroke}" stroke-width="2.5" />`
+    : "";
 
   let bodyMarkup = "";
 
   if (config.template === "lich-xe") {
     bodyMarkup = `
       ${artSection}
+      ${lichXeGlassBg}
       <line x1="92" y1="1680" x2="1087" y2="1680" stroke="${palette.rule}" stroke-width="3.5" />
       <line x1="92" y1="1692" x2="1087" y2="1692" stroke="${palette.rule}" stroke-width="1.2" opacity="0.7" />
 
@@ -375,6 +430,7 @@ export function buildWallpaperSvg(
     const quoteLines = wrapText(quoteText, 30, 4);
     bodyMarkup = `
       ${artSection}
+      ${thuyMacGlassBg}
       <line x1="240" y1="1685" x2="940" y2="1685" stroke="${palette.rule}" stroke-width="2" opacity="0.7" />
       ${quoteLines
         .map(
@@ -436,6 +492,15 @@ export function buildWallpaperSvg(
     `;
   }
 
+  const bgLayerMarkup = bgUri
+    ? `<image href="${escapeXml(bgUri)}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice" />
+  <rect width="${W}" height="${H}" fill="#000000" opacity="${bgDimOpacity.toFixed(2)}" />
+  <rect width="${W}" height="${H}" fill="url(#photoScrim)" />`
+    : `<rect width="${W}" height="${H}" fill="url(#paperBg)" />
+  <rect width="${W}" height="${H}" fill="url(#vignette)" />`;
+
+  const topLineColor = hasBgPhoto ? "#FFFFFF" : palette.isDark ? "#F9EED2" : "#5A4738";
+
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
   <defs>
     <linearGradient id="paperBg" x1="0" y1="0" x2="0.2" y2="1">
@@ -443,15 +508,20 @@ export function buildWallpaperSvg(
       <stop offset="48%" stop-color="${palette.bgMid}" />
       <stop offset="100%" stop-color="${palette.bgBottom}" />
     </linearGradient>
+    <linearGradient id="photoScrim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.46" />
+      <stop offset="38%" stop-color="#000000" stop-opacity="0.14" />
+      <stop offset="66%" stop-color="#000000" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.44" />
+    </linearGradient>
     <radialGradient id="vignette" cx="50%" cy="48%" r="72%">
       <stop offset="65%" stop-color="#000000" stop-opacity="0" />
       <stop offset="100%" stop-color="#2D1B0B" stop-opacity="${palette.isDark ? "0.42" : "0.14"}" />
     </radialGradient>
   </defs>
-  <rect width="${W}" height="${H}" fill="url(#paperBg)" />
-  <rect width="${W}" height="${H}" fill="url(#vignette)" />
+  ${bgLayerMarkup}
   <!-- Subtle header strip beneath Dynamic Island (above iOS clock) -->
-  <text x="590" y="268" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="34" fill="${palette.isDark ? "#F9EED2" : "#5A4738"}" opacity="0.9">${escapeXml(countdownLine)}</text>
+  <text x="590" y="268" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="34" fill="${topLineColor}" opacity="0.94">${escapeXml(countdownLine)}</text>
   ${greetingMarkup}
   ${stickersMarkup}
   ${bodyMarkup}

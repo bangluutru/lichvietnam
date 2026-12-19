@@ -56,4 +56,36 @@ describe("Lock Screen Wallpaper SVG Generator", () => {
     const stickerX = Number(stickerMatch![1]);
     expect(stickerX - greetX).toBeGreaterThan(200);
   });
+
+  it("renders full-bleed custom photo background with glass card and safe escaping", () => {
+    const fakePhoto = "data:image/jpeg;base64,AAAA";
+    const svg = buildWallpaperSvg(baseConfig, details, {
+      artDataUri: "data:image/png;base64,CENTERART",
+      bgPhotoDataUri: fakePhoto,
+      bgDimOpacity: 0.4,
+      hideArtOnBgPhoto: true,
+      photoCardStyle: "dark-glass",
+    });
+    expect(svg).toContain(`href="${fakePhoto}"`);
+    expect(svg).toContain('preserveAspectRatio="xMidYMid slice"');
+    expect(svg).toContain('opacity="0.40"');
+    expect(svg).toContain('fill="rgba(15,23,36,0.72)"');
+    expect(svg).not.toContain("CENTERART");
+
+    const lightSvg = buildWallpaperSvg(baseConfig, details, {
+      artDataUri: "data:image/png;base64,CENTERART",
+      bgPhotoDataUri: fakePhoto,
+      hideArtOnBgPhoto: false,
+      photoCardStyle: "light-glass",
+    });
+    expect(lightSvg).toContain('fill="rgba(255,252,245,0.82)"');
+    expect(lightSvg).toContain("CENTERART");
+
+    // Rejects non-image URI / XML injection attempts
+    const badSvg = buildWallpaperSvg(baseConfig, details, {
+      bgPhotoDataUri: 'javascript:alert(1)" onload="x',
+    });
+    expect(badSvg).not.toContain("javascript:");
+    expect(badSvg).not.toContain("onload=");
+  });
 });

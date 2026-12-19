@@ -39,6 +39,7 @@ interface TodayDashboardProps {
   onChangeArt: (id: string) => void;
   onOpenStudio: () => void;
   onOpenEvents: () => void;
+  bgPhotoUrl?: string;
 }
 
 function toIsoDate(d: SolarDate): string {
@@ -61,6 +62,7 @@ export function TodayDashboard({
   onChangeArt,
   onOpenStudio,
   onOpenEvents,
+  bgPhotoUrl,
 }: TodayDashboardProps) {
   const details = useMemo(
     () => getDayDetails(selectedDate.day, selectedDate.month, selectedDate.year),
@@ -308,6 +310,7 @@ export function TodayDashboard({
           onChangeArt={onChangeArt}
           onPrevDay={() => stepSelectedDay(-1)}
           onNextDay={() => stepSelectedDay(1)}
+          bgPhotoUrl={bgPhotoUrl}
           onGoToday={() => onSelectDate(todaySolar)}
           onCreateWallpaper={onOpenStudio}
         />
