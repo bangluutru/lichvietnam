@@ -1,3 +1,5 @@
+import { handleWallpaperRequest } from "./wallpaper";
+
 interface AssetsBinding {
   fetch(request: Request): Promise<Response>;
 }
@@ -7,6 +9,10 @@ interface Env {
   EDGE_GUARD_SECRET?: string;
 }
 
+interface ExecutionCtx {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
 const SOCIAL_PREVIEW_BOT_RE =
   /(facebookexternalhit|twitterbot|telegrambot|discordbot|slackbot|linkedinbot|whatsapp|zalo|line-poker|line\/)/i;
 const SOCIAL_PREVIEW_PATHS = new Set([
@@ -14,7 +20,10 @@ const SOCIAL_PREVIEW_PATHS = new Set([
   "/index.html",
   "/og-image.svg",
   "/favicon.svg",
+  "/manifest.webmanifest",
 ]);
+
+const SHORTCUTS_UA_RE = /(BackgroundShortcutRunner|Shortcuts|CFNetwork)/i;
 
 const BLOCKED_EDGE_BOT_RE =
   /(^$|\b(curl|wget|python-requests|python-urllib|python\/|aiohttp|httpx|scrapy|go-http-client|java\/|okhttp|axios\/|node-fetch|undici|libwww-perl|lwp-trivial|php\/|guzzlehttp|ruby|mechanize|gptbot|chatgpt-user|oai-searchbot|claudebot|claude-web|anthropic-ai|ccbot|bytespider|amazonbot|meta-externalagent|facebookbot|perplexitybot|google-extended|applebot-extended|diffbot|semrushbot|ahrefsbot|petalbot|mj12bot|dotbot|httrack|webcopier|teleport|offline explorer|sitegrabber|archive\.org_bot|heritrix|nutch|colly|phantomjs|slimerjs|headlesschrome|playwright|puppeteer|selenium|webdriver)\b)/i;
@@ -29,11 +38,12 @@ const EDGE_HONEYPOT_PATHS = new Set([
 ]);
 
 const CSP_HEADER =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
 const _enc = new TextEncoder();
 const _edgeBans = new Map<string, { until: number; reason: string }>();
 const _ipBurst = new Map<string, number[]>();
+const _wallpaperBurst = new Map<string, number[]>();
 
 async function hashIp(ip: string, secret: string): Promise<string> {
   if (!ip) return "";
@@ -97,7 +107,7 @@ function bannedResponse(path: string, retryAfterSec = 3600): Response {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionCtx): Promise<Response> {
     const url = new URL(request.url);
     const p = url.pathname;
     const ua = (request.headers.get("User-Agent") || "").trim();
@@ -123,8 +133,14 @@ export default {
 
     const isSocialPreview =
       SOCIAL_PREVIEW_BOT_RE.test(ua) && SOCIAL_PREVIEW_PATHS.has(p);
+    const isWallpaperApi = p === "/api/wallpaper";
+    const isShortcutsClient = isWallpaperApi && SHORTCUTS_UA_RE.test(ua);
 
-    if (!isSocialPreview && (ua.length < 10 || BLOCKED_EDGE_BOT_RE.test(ua))) {
+    if (
+      !isSocialPreview &&
+      !isShortcutsClient &&
+      (ua.length < 10 || BLOCKED_EDGE_BOT_RE.test(ua))
+    ) {
       recordLocalBan(eHash, 86400, "edge_bot_ua");
       return bannedResponse(p, 86400);
     }
@@ -135,6 +151,20 @@ export default {
         p,
         Math.ceil((existing.until - Date.now()) / 1000)
       );
+    }
+
+    if (isWallpaperApi) {
+      if (eHash && bumpWindow(_wallpaperBurst, eHash, Date.now(), 60000) > 25) {
+        return new Response(JSON.stringify({ error: "rate_limited" }), {
+          status: 429,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Retry-After": "60",
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+      return handleWallpaperRequest(request, env, ctx);
     }
 
     if (

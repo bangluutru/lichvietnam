@@ -7,44 +7,57 @@ import {
   type PrayerTemplate,
 } from "../data/prayers";
 import { getCanChiYear } from "../lib/almanac";
-import type { LunarDate, SolarDate } from "../lib/lunar";
 import {
-  exportMemorialsToIcs,
-  exportMemorialsToJson,
-  getNextMemorialOccurrence,
-  parseMemorialsJson,
-  SAMPLE_MEMORIALS,
-  type MemorialEntry,
-} from "../lib/sogio";
+  EVENT_CATEGORY_LABELS,
+  eventToMemorial,
+  resolveEventOccurrence,
+  SAMPLE_EVENTS,
+  sanitizeEventItem,
+  type EventCategory,
+  type EventItem,
+} from "../lib/events";
+import type { Lang } from "../lib/i18n";
+import type { LunarDate, SolarDate } from "../lib/lunar";
+import { exportMemorialsToIcs } from "../lib/sogio";
 import { ModalDialog } from "./ModalDialog";
 
 interface GiaLeModuleProps {
   todaySolar: SolarDate;
   todayLunar: LunarDate;
-  memorials: MemorialEntry[];
-  onChangeMemorials: (next: MemorialEntry[]) => void;
+  events: EventItem[];
+  onChangeEvents: (next: EventItem[]) => void;
+  lang: Lang;
+  initialSubTab?: "vankhan" | "sukien";
 }
 
-interface MemorialFormState {
+interface EventFormState {
   id: string | null;
-  name: string;
+  title: string;
+  category: EventCategory;
+  calendarType: "lunar" | "solar";
+  day: number;
+  month: number;
+  year: string;
+  leap: boolean;
+  repeatYearly: boolean;
+  mode: "countdown" | "countup";
   relation: string;
-  lunarDay: number;
-  lunarMonth: number;
-  lunarLeap: boolean;
-  deathYear: string;
   location: string;
   notes: string;
 }
 
-const EMPTY_FORM: MemorialFormState = {
+const EMPTY_EVENT_FORM: EventFormState = {
   id: null,
-  name: "",
+  title: "",
+  category: "gio",
+  calendarType: "lunar",
+  day: 15,
+  month: 7,
+  year: "",
+  leap: false,
+  repeatYearly: true,
+  mode: "countdown",
   relation: "Ông Nội",
-  lunarDay: 15,
-  lunarMonth: 7,
-  lunarLeap: false,
-  deathYear: "",
   location: "",
   notes: "",
 };
@@ -52,12 +65,14 @@ const EMPTY_FORM: MemorialFormState = {
 export function GiaLeModule({
   todaySolar,
   todayLunar,
-  memorials,
-  onChangeMemorials,
+  events,
+  onChangeEvents,
+  lang,
+  initialSubTab = "vankhan",
 }: GiaLeModuleProps) {
-  const [subTab, setSubTab] = useState<"vankhan" | "sogio">("vankhan");
+  const [subTab, setSubTab] = useState<"vankhan" | "sukien">(initialSubTab);
 
-  // --- Văn Khấn state ---
+  // Văn Khấn state
   const [category, setCategory] = useState<PrayerCategory>("Tất cả");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPrayerId, setSelectedPrayerId] = useState<string>(PRAYERS[0]!.id);
@@ -67,11 +82,12 @@ export function GiaLeModule({
   const [fontScale, setFontScale] = useState(1);
   const [copied, setCopied] = useState(false);
 
-  // --- Sổ Giỗ state ---
+  // Events & Sổ Giỗ state
+  const [eventFilter, setEventFilter] = useState<"all" | EventCategory>("all");
   const [formOpen, setFormOpen] = useState(false);
-  const [form, setForm] = useState<MemorialFormState>(EMPTY_FORM);
+  const [form, setForm] = useState<EventFormState>(EMPTY_EVENT_FORM);
   const [formError, setFormError] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<MemorialEntry | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<EventItem | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -80,9 +96,7 @@ export function GiaLeModule({
     return PRAYERS.filter((p) => {
       const matchCat = category === "Tất cả" || p.category === category;
       const matchQ =
-        !q ||
-        p.title.toLowerCase().includes(q) ||
-        p.occasion.toLowerCase().includes(q);
+        !q || p.title.toLowerCase().includes(q) || p.occasion.toLowerCase().includes(q);
       return matchCat && matchQ;
     });
   }, [category, searchQuery]);
@@ -120,80 +134,86 @@ export function GiaLeModule({
     }
   };
 
-  // --- Sổ Giỗ computations ---
-  const sortedOccurrences = useMemo(() => {
-    return memorials
-      .map((entry) => getNextMemorialOccurrence(entry, todaySolar))
-      .sort((a, b) => a.daysRemaining - b.daysRemaining);
-  }, [memorials, todaySolar]);
+  const occurrences = useMemo(() => {
+    return events
+      .filter((e) => eventFilter === "all" || e.category === eventFilter)
+      .map((e) => resolveEventOccurrence(e, todaySolar))
+      .sort((a, b) => a.daysDiff - b.daysDiff);
+  }, [events, eventFilter, todaySolar]);
 
   const openAddModal = () => {
-    setForm(EMPTY_FORM);
+    setForm(EMPTY_EVENT_FORM);
     setFormError(null);
     setFormOpen(true);
   };
 
-  const openEditModal = (entry: MemorialEntry) => {
+  const openEditModal = (ev: EventItem) => {
     setForm({
-      id: entry.id,
-      name: entry.name,
-      relation: entry.relation,
-      lunarDay: entry.lunarDay,
-      lunarMonth: entry.lunarMonth,
-      lunarLeap: entry.lunarLeap,
-      deathYear: entry.deathYear ? String(entry.deathYear) : "",
-      location: entry.location ?? "",
-      notes: entry.notes ?? "",
+      id: ev.id,
+      title: ev.title,
+      category: ev.category,
+      calendarType: ev.calendarType,
+      day: ev.day,
+      month: ev.month,
+      year: ev.year ? String(ev.year) : "",
+      leap: Boolean(ev.leap),
+      repeatYearly: ev.repeatYearly,
+      mode: ev.mode,
+      relation: ev.relation ?? "",
+      location: ev.location ?? "",
+      notes: ev.notes ?? "",
     });
     setFormError(null);
     setFormOpen(true);
   };
 
-  const handleSaveMemorial = (e: React.FormEvent) => {
+  const handleSaveEvent = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    const cleanName = form.name.trim();
-    if (!cleanName) {
-      setFormError("Vui lòng nhập họ tên hoặc danh xưng người quá cố.");
+    const title = form.title.trim();
+    if (!title) {
+      setFormError("Vui lòng nhập tên sự kiện / người quá cố.");
       return;
     }
-    if (!Number.isInteger(form.lunarDay) || form.lunarDay < 1 || form.lunarDay > 30) {
-      setFormError("Ngày Âm lịch phải từ 1 đến 30.");
+    const maxDay = form.calendarType === "lunar" ? 30 : 31;
+    if (!Number.isInteger(form.day) || form.day < 1 || form.day > maxDay) {
+      setFormError(`Ngày phải từ 1 đến ${maxDay}.`);
       return;
     }
-    if (!Number.isInteger(form.lunarMonth) || form.lunarMonth < 1 || form.lunarMonth > 12) {
-      setFormError("Tháng Âm lịch phải từ 1 đến 12.");
+    if (!Number.isInteger(form.month) || form.month < 1 || form.month > 12) {
+      setFormError("Tháng phải từ 1 đến 12.");
       return;
     }
-
-    let deathYearNum: number | undefined;
-    if (form.deathYear.trim()) {
-      const parsed = Number(form.deathYear.trim());
-      if (!Number.isInteger(parsed) || parsed < 1800 || parsed > 2100) {
-        setFormError("Năm mất không hợp lệ (1800–2100).");
+    let yearNum: number | undefined;
+    if (form.year.trim()) {
+      const y = Number(form.year.trim());
+      if (!Number.isInteger(y) || y < 1800 || y > 2100) {
+        setFormError("Năm không hợp lệ (1800–2100).");
         return;
       }
-      deathYearNum = parsed;
+      yearNum = y;
     }
-
-    const entry: MemorialEntry = {
-      id: form.id ?? `gio-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      name: cleanName,
-      relation: form.relation.trim() || "Gia tiên",
-      lunarDay: form.lunarDay,
-      lunarMonth: form.lunarMonth,
-      lunarLeap: form.lunarLeap,
-      deathYear: deathYearNum,
+    const item: EventItem = {
+      id: form.id ?? `ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title,
+      category: form.category,
+      calendarType: form.calendarType,
+      day: form.day,
+      month: form.month,
+      year: yearNum,
+      leap: form.calendarType === "lunar" ? form.leap : false,
+      repeatYearly: form.mode === "countup" ? false : form.repeatYearly,
+      mode: form.mode,
+      relation: form.relation.trim() || undefined,
       location: form.location.trim() || undefined,
       notes: form.notes.trim() || undefined,
     };
-
     if (form.id) {
-      onChangeMemorials(memorials.map((m) => (m.id === form.id ? entry : m)));
-      setStatusMessage(`Đã cập nhật ngày giỗ của ${entry.name}.`);
+      onChangeEvents(events.map((ev) => (ev.id === form.id ? item : ev)));
+      setStatusMessage(`Đã cập nhật "${item.title}".`);
     } else {
-      onChangeMemorials([...memorials, entry]);
-      setStatusMessage(`Đã thêm ${entry.name} vào Sổ Giỗ Gia Tộc.`);
+      onChangeEvents([...events, item]);
+      setStatusMessage(`Đã thêm "${item.title}".`);
     }
     setFormOpen(false);
   };
@@ -213,107 +233,69 @@ export function GiaLeModule({
   const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    const { entries, error } = parseMemorialsJson(text);
-    if (error) {
-      setStatusMessage(error);
-    } else {
-      const existingIds = new Set(memorials.map((m) => m.id));
-      const merged = [
-        ...memorials,
-        ...entries.filter((item) => !existingIds.has(item.id)),
-      ];
-      onChangeMemorials(merged);
-      setStatusMessage(`Đã nhập thành công ${entries.length} bản ghi vào Sổ Giỗ.`);
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      if (!Array.isArray(parsed)) {
+        setStatusMessage("Tệp JSON phải là danh sách mảng hợp lệ.");
+      } else {
+        const clean = parsed
+          .map((x) => sanitizeEventItem(x))
+          .filter((x): x is EventItem => x !== null);
+        const existingIds = new Set(events.map((x) => x.id));
+        onChangeEvents([...events, ...clean.filter((x) => !existingIds.has(x.id))]);
+        setStatusMessage(`Đã nhập ${clean.length} sự kiện.`);
+      }
+    } catch {
+      setStatusMessage("Không thể đọc tệp JSON.");
     }
     e.target.value = "";
   };
+
+  const lunarMemorials = events.filter((e) => e.category === "gio" && e.calendarType === "lunar");
 
   return (
     <section aria-labelledby="gia-le-heading">
       <div className="page-intro">
         <div>
           <h1 id="gia-le-heading" className="page-heading">
-            Gia Lễ &amp; Sổ Giỗ Gia Tộc
+            {lang === "en" ? "Traditional Prayers & Events" : "Gia Lễ, Sự Kiện & Sổ Giỗ"}
           </h1>
           <p className="section-lead">
-            Kho bài Văn khấn cổ truyền chuẩn mực và Sổ Giỗ tự động quy đổi Âm → Dương lịch kèm nhắc nhở &amp; xuất lịch `.ics`.
+            {lang === "en"
+              ? "12 authentic Vietnamese prayer texts plus Up Next countdowns (lunar/solar, count-up) & .ics export."
+              : "12 bài Văn khấn cổ truyền tự động điền thông tin cùng Trung tâm Sự kiện, Đếm ngược Âm/Dương & Sổ Giỗ Gia Tộc."}
           </p>
         </div>
       </div>
 
-      <div className="subtabs no-print" role="tablist" aria-label="Phân hệ gia lễ">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={subTab === "vankhan"}
-          className="subtab-btn"
-          onClick={() => setSubTab("vankhan")}
-        >
-          Văn Khấn Cổ Truyền ({PRAYERS.length})
+      <div className="subtabs no-print" role="tablist" aria-label="Phân hệ gia lễ và sự kiện">
+        <button type="button" role="tab" aria-selected={subTab === "vankhan"} className="subtab-btn" onClick={() => setSubTab("vankhan")}>
+          {lang === "en" ? `Prayers (${PRAYERS.length})` : `Văn Khấn Cổ Truyền (${PRAYERS.length})`}
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={subTab === "sogio"}
-          className="subtab-btn"
-          onClick={() => setSubTab("sogio")}
-        >
-          Sổ Giỗ Gia Tộc ({memorials.length})
+        <button type="button" role="tab" aria-selected={subTab === "sukien"} className="subtab-btn" onClick={() => setSubTab("sukien")}>
+          {lang === "en" ? `Events & Memorials (${events.length})` : `Sự Kiện & Sổ Giỗ (${events.length})`}
         </button>
       </div>
 
       {subTab === "vankhan" ? (
         <div className="prayers-layout">
-          <aside className="card no-print" aria-label="Danh sách bài văn khấn">
+          <aside className="card no-print">
             <div style={{ display: "grid", gap: 10 }}>
               <div className="field-group">
-                <label className="field-label" htmlFor="prayer-cat">
-                  Chủ đề lễ nghi
-                </label>
-                <select
-                  id="prayer-cat"
-                  className="select"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as PrayerCategory)}
-                >
-                  {PRAYER_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
+                <label className="field-label" htmlFor="prayer-cat">Chủ đề lễ nghi</label>
+                <select id="prayer-cat" className="select" value={category} onChange={(e) => setCategory(e.target.value as PrayerCategory)}>
+                  {PRAYER_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
-
               <div className="field-group">
-                <label className="field-label" htmlFor="prayer-search">
-                  Tìm bài khấn
-                </label>
-                <input
-                  id="prayer-search"
-                  className="input"
-                  type="search"
-                  placeholder="VD: Giao thừa, Giỗ, Khai trương..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
+                <label className="field-label" htmlFor="prayer-search">Tìm bài khấn</label>
+                <input id="prayer-search" className="input" type="search" placeholder="Giao thừa, Giỗ, Khai trương..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
               </div>
-
               <div style={{ display: "grid", gap: 7, maxHeight: 440, overflowY: "auto" }}>
                 {filteredPrayers.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className="prayer-list-btn"
-                    aria-pressed={activePrayer.id === p.id}
-                    onClick={() => setSelectedPrayerId(p.id)}
-                  >
-                    <strong style={{ fontSize: "0.92rem", color: "var(--crimson-700)" }}>
-                      {p.title}
-                    </strong>
-                    <span style={{ fontSize: "0.78rem", color: "var(--ink-secondary)" }}>
-                      {p.category}
-                    </span>
+                  <button key={p.id} type="button" className="prayer-list-btn" aria-pressed={activePrayer.id === p.id} onClick={() => setSelectedPrayerId(p.id)}>
+                    <strong style={{ fontSize: "0.9rem", color: "var(--crimson-700)" }}>{p.title}</strong>
+                    <span style={{ fontSize: "0.76rem", color: "var(--ink-secondary)" }}>{p.category}</span>
                   </button>
                 ))}
               </div>
@@ -327,420 +309,170 @@ export function GiaLeModule({
                 <p className="section-lead">{activePrayer.occasion}</p>
               </div>
               <div className="tag-row no-print">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setFontScale((s) => Math.max(0.85, s - 0.1))}
-                  aria-label="Thu nhỏ chữ"
-                >
-                  A-
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setFontScale((s) => Math.min(1.4, s + 0.1))}
-                  aria-label="Phóng to chữ"
-                >
-                  A+
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-gold"
-                  onClick={handleCopyPrayer}
-                >
-                  {copied ? "Đã chép!" : "Sao chép"}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  onClick={() => window.print()}
-                >
-                  In bài khấn
-                </button>
+                <button type="button" className="btn btn-sm" onClick={() => setFontScale((s) => Math.max(0.85, s - 0.1))}>A-</button>
+                <button type="button" className="btn btn-sm" onClick={() => setFontScale((s) => Math.min(1.4, s + 0.1))}>A+</button>
+                <button type="button" className="btn btn-sm btn-gold" onClick={handleCopyPrayer}>{copied ? "Đã chép!" : "Sao chép"}</button>
+                <button type="button" className="btn btn-sm btn-primary" onClick={() => window.print()}>In</button>
               </div>
             </div>
 
             <div className="filters-bar no-print">
-              <div className="field-group">
-                <label className="field-label" htmlFor="vk-giachu">
-                  Tên gia chủ / Tín chủ
-                </label>
-                <input
-                  id="vk-giachu"
-                  className="input"
-                  type="text"
-                  placeholder="VD: Nguyễn Văn An"
-                  value={giaChu}
-                  onChange={(e) => setGiaChu(e.target.value)}
-                />
-              </div>
-              <div className="field-group">
-                <label className="field-label" htmlFor="vk-diachi">
-                  Địa chỉ cư ngụ
-                </label>
-                <input
-                  id="vk-diachi"
-                  className="input"
-                  type="text"
-                  placeholder="VD: Số 12 phố Hàng Bông, Hà Nội"
-                  value={diaChi}
-                  onChange={(e) => setDiaChi(e.target.value)}
-                />
-              </div>
-              <div className="field-group">
-                <label className="field-label" htmlFor="vk-nguoimat">
-                  Tên hương linh (nếu cúng giỗ / tảo mộ)
-                </label>
-                <input
-                  id="vk-nguoimat"
-                  className="input"
-                  type="text"
-                  placeholder="VD: Cụ Trần Văn Minh"
-                  value={tenNguoiMat}
-                  onChange={(e) => setTenNguoiMat(e.target.value)}
-                />
-              </div>
+              <div className="field-group"><label className="field-label" htmlFor="vk-giachu">Tên gia chủ</label><input id="vk-giachu" className="input" type="text" value={giaChu} onChange={(e) => setGiaChu(e.target.value)} placeholder="VD: Nguyễn Văn An" /></div>
+              <div className="field-group"><label className="field-label" htmlFor="vk-diachi">Địa chỉ</label><input id="vk-diachi" className="input" type="text" value={diaChi} onChange={(e) => setDiaChi(e.target.value)} /></div>
+              <div className="field-group"><label className="field-label" htmlFor="vk-nguoimat">Tên hương linh</label><input id="vk-nguoimat" className="input" type="text" value={tenNguoiMat} onChange={(e) => setTenNguoiMat(e.target.value)} /></div>
             </div>
 
-            <div>
-              <strong style={{ fontSize: "0.88rem", color: "var(--gold-600)" }}>
-                Sắm lễ tham khảo:
-              </strong>{" "}
-              <span style={{ fontSize: "0.88rem", color: "var(--ink-secondary)" }}>
-                {activePrayer.offerings.join(" · ")}
-              </span>
-            </div>
-
-            <div
-              className="prayer-paper"
-              style={{ fontSize: `${fontScale}rem` }}
-            >
-              {renderedPrayerText}
-            </div>
+            <div className="prayer-paper" style={{ fontSize: `${fontScale}rem` }}>{renderedPrayerText}</div>
           </article>
         </div>
       ) : (
-        <div style={{ display: "grid", gap: 16 }}>
-          <article className="card">
-            <div className="card-header" style={{ marginBottom: 10 }}>
-              <div>
-                <h2 className="section-title">Quản Lý Sổ Giỗ Gia Tộc</h2>
-                <p className="section-lead">
-                  Dữ liệu được lưu an toàn trên trình duyệt của bạn (không gửi lên máy chủ).
-                </p>
-              </div>
-              <div className="tag-row">
-                <button type="button" className="btn btn-primary" onClick={openAddModal}>
-                  + Thêm ngày giỗ
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    onChangeMemorials([...SAMPLE_MEMORIALS]);
-                    setStatusMessage("Đã nạp 3 ngày giỗ mẫu để trải nghiệm.");
-                  }}
-                >
-                  Nạp dữ liệu mẫu
-                </button>
-                {memorials.length > 0 && (
-                  <>
-                    <button
-                      type="button"
-                      className="btn btn-gold"
-                      onClick={() =>
-                        triggerDownload(
-                          "so-gio-lichvietnam.ics",
-                          exportMemorialsToIcs(memorials, todaySolar),
-                          "text/calendar;charset=utf-8"
-                        )
-                      }
-                    >
-                      Xuất lịch (.ics)
-                    </button>
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() =>
-                        triggerDownload(
-                          "so-gio-lichvietnam.json",
-                          exportMemorialsToJson(memorials),
-                          "application/json;charset=utf-8"
-                        )
-                      }
-                    >
-                      Sao lưu JSON
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  Nhập JSON
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/json,.json"
-                  className="visually-hidden"
-                  aria-label="Chọn tệp JSON sổ giỗ để nhập"
-                  onChange={handleImportJson}
-                />
-              </div>
+        <article className="card" style={{ display: "grid", gap: 12 }}>
+          <div className="card-header" style={{ marginBottom: 4 }}>
+            <div className="tag-row">
+              <select className="select" style={{ width: "auto", minBlockSize: 34, paddingBlock: 2 }} aria-label="Lọc loại sự kiện" value={eventFilter} onChange={(e) => setEventFilter(e.target.value as "all" | EventCategory)}>
+                <option value="all">Tất cả loại ({events.length})</option>
+                {(Object.keys(EVENT_CATEGORY_LABELS) as EventCategory[]).map((cat) => (
+                  <option key={cat} value={cat}>{EVENT_CATEGORY_LABELS[cat].vi}</option>
+                ))}
+              </select>
             </div>
+            <div className="tag-row">
+              <button type="button" className="btn btn-primary btn-sm" onClick={openAddModal}>+ Thêm sự kiện / giỗ</button>
+              <button type="button" className="btn btn-sm" onClick={() => { onChangeEvents([...SAMPLE_EVENTS]); setStatusMessage("Đã nạp 3 sự kiện mẫu."); }}>Nạp dữ liệu mẫu</button>
+              {lunarMemorials.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-gold btn-sm"
+                  onClick={() =>
+                    triggerDownload(
+                      "so-gio-lichvietnam.ics",
+                      exportMemorialsToIcs(lunarMemorials.map(eventToMemorial), todaySolar),
+                      "text/calendar;charset=utf-8"
+                    )
+                  }
+                >
+                  Xuất Sổ Giỗ (.ics)
+                </button>
+              )}
+              <button type="button" className="btn btn-sm" onClick={() => fileInputRef.current?.click()}>Nhập JSON</button>
+              <input ref={fileInputRef} type="file" accept="application/json,.json" className="visually-hidden" onChange={handleImportJson} />
+            </div>
+          </div>
 
-            {statusMessage && (
-              <p role="status" style={{ fontSize: "0.9rem", color: "var(--jade-700)", fontWeight: 600 }}>
-                {statusMessage}
-              </p>
-            )}
+          {statusMessage && <p role="status" style={{ fontSize: "0.88rem", color: "var(--jade-700)", fontWeight: 600 }}>{statusMessage}</p>}
 
-            {sortedOccurrences.length === 0 ? (
-              <div style={{ padding: "24px 10px", textAlign: "center", color: "var(--ink-secondary)" }}>
-                <p>Chưa có ngày giỗ nào trong Sổ Giỗ Gia Tộc.</p>
-                <p style={{ marginTop: 6 }}>
-                  Nhấn <strong>“+ Thêm ngày giỗ”</strong> hoặc <strong>“Nạp dữ liệu mẫu”</strong> để bắt đầu theo dõi.
-                </p>
-              </div>
-            ) : (
-              <div className="memorial-list">
-                {sortedOccurrences.map((occ) => (
-                  <div key={occ.entry.id} className="memorial-item">
-                    <div style={{ display: "grid", gap: 4 }}>
-                      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-                        <strong style={{ fontSize: "1.05rem", color: "var(--crimson-700)" }}>
-                          {occ.entry.name}
-                        </strong>
-                        <span className="badge badge-gold">{occ.entry.relation}</span>
-                        <span className="badge badge-hung">{occ.anniversaryLabel}</span>
-                      </div>
-                      <div style={{ fontSize: "0.9rem" }}>
-                        <strong>Âm lịch:</strong> {occ.entry.lunarDay}/{occ.entry.lunarMonth}
-                        {occ.entry.lunarLeap ? " nhuận" : ""} ·{" "}
-                        <strong>Kỳ tới (Dương lịch):</strong>{" "}
-                        {occ.nextSolar.day}/{occ.nextSolar.month}/{occ.nextSolar.year}
-                      </div>
-                      {(occ.entry.location || occ.entry.notes) && (
-                        <div style={{ fontSize: "0.84rem", color: "var(--ink-secondary)" }}>
-                          {occ.entry.location ? `Địa điểm: ${occ.entry.location}. ` : ""}
-                          {occ.entry.notes ?? ""}
-                        </div>
-                      )}
-                    </div>
-
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span
-                        className={`badge ${
-                          occ.daysRemaining <= 7 ? "badge-danger" : "badge-cat"
-                        }`}
-                      >
-                        {occ.daysRemaining === 0
-                          ? "Hôm nay"
-                          : `Còn ${occ.daysRemaining} ngày`}
+          {occurrences.length === 0 ? (
+            <p style={{ textAlign: "center", color: "var(--ink-secondary)", paddingBlock: 24 }}>
+              Chưa có sự kiện nào. Nhấn <strong>“+ Thêm sự kiện / giỗ”</strong> hoặc <strong>“Nạp dữ liệu mẫu”</strong> để bắt đầu (đồng thời gắn lên Hình nền Màn hình khóa!).
+            </p>
+          ) : (
+            <div className="memorial-list">
+              {occurrences.map((occ) => (
+                <div key={occ.event.id} className="memorial-item">
+                  <div style={{ display: "grid", gap: 4 }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                      <strong style={{ fontSize: "1.02rem", color: "var(--crimson-700)" }}>{occ.event.title}</strong>
+                      <span className="badge badge-gold">{EVENT_CATEGORY_LABELS[occ.event.category].vi}</span>
+                      <span className="badge badge-hung">
+                        {occ.event.calendarType === "lunar" ? "Âm lịch" : "Dương lịch"} {occ.event.day}/{occ.event.month}{occ.event.leap ? "N" : ""}
                       </span>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => openEditModal(occ.entry)}
-                      >
-                        Sửa
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => setDeleteTarget(occ.entry)}
-                      >
-                        Xóa
-                      </button>
+                    </div>
+                    <div style={{ fontSize: "0.86rem", color: "var(--ink-secondary)" }}>
+                      {occ.event.mode === "countup" ? "Mốc bắt đầu:" : "Kỳ tới:"}{" "}
+                      <strong>{occ.targetSolar.day}/{occ.targetSolar.month}/{occ.targetSolar.year}</strong>
+                      {occ.event.location ? ` · ${occ.event.location}` : ""}
+                      {occ.event.notes ? ` — ${occ.event.notes}` : ""}
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </article>
-        </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span className={`badge ${occ.event.mode === "countdown" && occ.daysDiff <= 7 ? "badge-danger" : "badge-cat"}`}>
+                      {lang === "en" ? occ.labelEn : occ.labelVi}
+                    </span>
+                    <button type="button" className="btn btn-sm" onClick={() => openEditModal(occ.event)}>Sửa</button>
+                    <button type="button" className="btn btn-sm" onClick={() => setDeleteTarget(occ.event)}>Xóa</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </article>
       )}
 
-      {/* Add / Edit Memorial Modal */}
-      <ModalDialog
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        title={form.id ? "Cập Nhật Ngày Giỗ" : "Thêm Ngày Giỗ Mới"}
-      >
-        <form onSubmit={handleSaveMemorial} style={{ display: "grid", gap: 12 }}>
+      <ModalDialog open={formOpen} onClose={() => setFormOpen(false)} title={form.id ? "Cập Nhật Sự Kiện" : "Thêm Sự Kiện / Ngày Giỗ"}>
+        <form onSubmit={handleSaveEvent} style={{ display: "grid", gap: 12 }}>
           <div className="field-group">
-            <label className="field-label" htmlFor="gio-name">
-              Họ tên / Danh xưng người quá cố *
-            </label>
-            <input
-              id="gio-name"
-              className="input"
-              type="text"
-              required
-              autoFocus
-              value={form.name}
-              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-            />
+            <label className="field-label" htmlFor="ev-title">Tên sự kiện / Người quá cố *</label>
+            <input id="ev-title" className="input" type="text" required autoFocus value={form.title} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))} />
           </div>
-
           <div className="converter-grid">
             <div className="field-group">
-              <label className="field-label" htmlFor="gio-relation">
-                Vai vế / Quan hệ
-              </label>
-              <input
-                id="gio-relation"
-                className="input"
-                type="text"
-                value={form.relation}
-                onChange={(e) => setForm((p) => ({ ...p, relation: e.target.value }))}
-              />
+              <label className="field-label" htmlFor="ev-cat">Loại sự kiện</label>
+              <select id="ev-cat" className="select" value={form.category} onChange={(e) => setForm((p) => ({ ...p, category: e.target.value as EventCategory }))}>
+                {(Object.keys(EVENT_CATEGORY_LABELS) as EventCategory[]).map((cat) => (
+                  <option key={cat} value={cat}>{EVENT_CATEGORY_LABELS[cat].vi}</option>
+                ))}
+              </select>
             </div>
             <div className="field-group">
-              <label className="field-label" htmlFor="gio-death-year">
-                Năm mất (tùy chọn)
-              </label>
-              <input
-                id="gio-death-year"
-                className="input"
-                type="number"
-                min={1800}
-                max={2100}
-                placeholder="VD: 2018"
-                value={form.deathYear}
-                onChange={(e) => setForm((p) => ({ ...p, deathYear: e.target.value }))}
-              />
+              <label className="field-label" htmlFor="ev-mode">Chế độ đếm</label>
+              <select id="ev-mode" className="select" value={form.mode} onChange={(e) => setForm((p) => ({ ...p, mode: e.target.value as "countdown" | "countup" }))}>
+                <option value="countdown">Đếm ngược (Countdown)</option>
+                <option value="countup">Đếm ngày đã qua (Count-up)</option>
+              </select>
             </div>
           </div>
-
+          <div className="form-row-3">
+            <div className="field-group">
+              <label className="field-label" htmlFor="ev-cal">Lịch</label>
+              <select id="ev-cal" className="select" value={form.calendarType} onChange={(e) => setForm((p) => ({ ...p, calendarType: e.target.value as "lunar" | "solar" }))}>
+                <option value="lunar">Âm lịch</option>
+                <option value="solar">Dương lịch</option>
+              </select>
+            </div>
+            <div className="field-group"><label className="field-label" htmlFor="ev-day">Ngày</label><input id="ev-day" className="input" type="number" min={1} max={31} value={form.day} onChange={(e) => setForm((p) => ({ ...p, day: Number(e.target.value) }))} /></div>
+            <div className="field-group"><label className="field-label" htmlFor="ev-month">Tháng</label><input id="ev-month" className="input" type="number" min={1} max={12} value={form.month} onChange={(e) => setForm((p) => ({ ...p, month: Number(e.target.value) }))} /></div>
+          </div>
           <div className="converter-grid">
-            <div className="field-group">
-              <label className="field-label" htmlFor="gio-day">
-                Ngày Âm lịch (1–30) *
+            <div className="field-group"><label className="field-label" htmlFor="ev-year">Năm (tùy chọn / năm mất)</label><input id="ev-year" className="input" type="number" min={1800} max={2100} value={form.year} onChange={(e) => setForm((p) => ({ ...p, year: e.target.value }))} /></div>
+            <div className="field-group"><label className="field-label" htmlFor="ev-loc">Địa điểm</label><input id="ev-loc" className="input" type="text" value={form.location} onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))} /></div>
+          </div>
+          <div className="tag-row">
+            {form.calendarType === "lunar" && (
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.86rem" }}>
+                <input type="checkbox" checked={form.leap} onChange={(e) => setForm((p) => ({ ...p, leap: e.target.checked }))} />
+                <span>Tháng nhuận</span>
               </label>
-              <input
-                id="gio-day"
-                className="input"
-                type="number"
-                min={1}
-                max={30}
-                required
-                value={form.lunarDay}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, lunarDay: Number(e.target.value) }))
-                }
-              />
-            </div>
-            <div className="field-group">
-              <label className="field-label" htmlFor="gio-month">
-                Tháng Âm lịch (1–12) *
+            )}
+            {form.mode === "countdown" && (
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.86rem" }}>
+                <input type="checkbox" checked={form.repeatYearly} onChange={(e) => setForm((p) => ({ ...p, repeatYearly: e.target.checked }))} />
+                <span>Lặp lại hằng năm</span>
               </label>
-              <input
-                id="gio-month"
-                className="input"
-                type="number"
-                min={1}
-                max={12}
-                required
-                value={form.lunarMonth}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, lunarMonth: Number(e.target.value) }))
-                }
-              />
-            </div>
+            )}
           </div>
-
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: "0.88rem" }}>
-            <input
-              type="checkbox"
-              checked={form.lunarLeap}
-              onChange={(e) => setForm((p) => ({ ...p, lunarLeap: e.target.checked }))}
-            />
-            <span>Thuộc tháng nhuận Âm lịch</span>
-          </label>
-
-          <div className="field-group">
-            <label className="field-label" htmlFor="gio-location">
-              Địa điểm tổ chức
-            </label>
-            <input
-              id="gio-location"
-              className="input"
-              type="text"
-              placeholder="VD: Nhà thờ họ / Tư gia"
-              value={form.location}
-              onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))}
-            />
-          </div>
-
-          <div className="field-group">
-            <label className="field-label" htmlFor="gio-notes">
-              Ghi chú chuẩn bị lễ
-            </label>
-            <textarea
-              id="gio-notes"
-              className="textarea"
-              value={form.notes}
-              onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
-            />
-          </div>
-
-          {formError && (
-            <p role="alert" style={{ color: "var(--crimson-700)", fontWeight: 600 }}>
-              {formError}
-            </p>
-          )}
-
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-            <button type="button" className="btn" onClick={() => setFormOpen(false)}>
-              Hủy
-            </button>
-            <button type="submit" className="btn btn-primary">
-              Lưu vào Sổ Giỗ
-            </button>
+          <div className="field-group"><label className="field-label" htmlFor="ev-notes">Ghi chú</label><textarea id="ev-notes" className="textarea" value={form.notes} onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))} /></div>
+          {formError && <p role="alert" style={{ color: "var(--crimson-700)", fontWeight: 600 }}>{formError}</p>}
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+            <button type="button" className="btn" onClick={() => setFormOpen(false)}>Hủy</button>
+            <button type="submit" className="btn btn-primary">Lưu</button>
           </div>
         </form>
       </ModalDialog>
 
-      {/* Delete Confirmation Modal */}
       <ModalDialog
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
-        title="Xác Nhận Xóa Ngày Giỗ"
+        title="Xác nhận xóa sự kiện"
         footer={
           deleteTarget ? (
             <>
-              <button
-                type="button"
-                className="btn"
-                autoFocus
-                onClick={() => setDeleteTarget(null)}
-              >
-                Giữ lại
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  onChangeMemorials(
-                    memorials.filter((m) => m.id !== deleteTarget.id)
-                  );
-                  setStatusMessage(`Đã xóa ${deleteTarget.name} khỏi Sổ Giỗ.`);
-                  setDeleteTarget(null);
-                }}
-              >
-                Xóa bản ghi
-              </button>
+              <button type="button" className="btn" autoFocus onClick={() => setDeleteTarget(null)}>Giữ lại</button>
+              <button type="button" className="btn btn-primary" onClick={() => { onChangeEvents(events.filter((x) => x.id !== deleteTarget.id)); setDeleteTarget(null); }}>Xóa</button>
             </>
           ) : null
         }
       >
-        <p>
-          Bạn có chắc muốn xóa ngày giỗ của{" "}
-          <strong>{deleteTarget?.name}</strong> khỏi Sổ Giỗ Gia Tộc không?
-        </p>
+        <p>Bạn có chắc muốn xóa <strong>{deleteTarget?.title}</strong>?</p>
       </ModalDialog>
     </section>
   );

@@ -1,47 +1,167 @@
 :root {
-  /* Sơn son thếp vàng — Traditional Vietnamese Heritage Palette */
-  --bg-parchment: #fbf7f0;
-  --bg-parchment-deep: #f4ecde;
-  --surface-card: #ffffff;
-  --surface-subtle: #faf4ea;
-  --surface-tint-red: #fdf3f2;
-  --surface-tint-gold: #fcf7eb;
-  --surface-tint-jade: #eef7f3;
-
-  --crimson-700: #7f1515;
-  --crimson-600: #a61c1c;
-  --crimson-500: #c42b2b;
-  --crimson-200: #f1c7c4;
-
-  --gold-600: #9f7019;
-  --gold-500: #c5932c;
-  --gold-300: #e5c378;
-  --gold-100: #f9eed2;
-
-  --jade-700: #15523e;
-  --jade-600: #1e6b52;
-  --jade-100: #dff2ea;
-
-  --slate-600: #475569;
-  --slate-500: #64748b;
-  --slate-100: #eef2f6;
-
-  --ink-primary: #1f1815;
-  --ink-secondary: #5c514a;
-  --ink-muted: #786b62;
-  --border-warm: #e5d8c5;
-  --border-strong: #d4c0a4;
-
   --font-sans: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: "Noto Serif", Georgia, "Times New Roman", serif;
+  --font-hand: "Dancing Script", "Noto Serif", Georgia, cursive;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 18px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
   --radius-pill: 999px;
+  --max-width: 1220px;
 
-  --shadow-card: 0 2px 12px rgb(31 24 21 / 0.06), 0 1px 3px rgb(31 24 21 / 0.04);
-  --shadow-elevated: 0 14px 36px rgb(31 24 21 / 0.14);
+  /* Light/Dark defaults following Modern Web Guidance */
+  color-scheme: light dark;
 
-  --max-width: 1200px;
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Default theme: Giấy Dó Cổ Điển */
+  --bg-page-light: #f4e9cf;
+  --bg-page-deep-light: #ead9b4;
+  --surface-light: #fdf7ea;
+  --surface-card-light: #fffbf2;
+  --surface-subtle-light: #f5ebd5;
+  --ink-light: #231914;
+  --ink-secondary-light: #5c493a;
+  --ink-muted-light: #786352;
+  --border-light: #dfcfa8;
+  --border-strong-light: #cbb383;
+  --primary-light: #9c1d1b;
+  --primary-deep-light: #741210;
+  --gold-light: #b88424;
+  --gold-soft-light: #f8e9c1;
+  --jade-light: #1a624b;
+  --jade-bg-light: #e0f1ea;
+  --header-bg-light: #8d1a18;
+  --header-ink-light: #fff7e8;
+
+  --bg-page-dark: #191512;
+  --bg-page-deep-dark: #120f0d;
+  --surface-dark: #241e19;
+  --surface-card-dark: #2a231d;
+  --surface-subtle-dark: #332a22;
+  --ink-dark: #f6ede0;
+  --ink-secondary-dark: #d1bfa7;
+  --ink-muted-dark: #a6937b;
+  --border-dark: #45382c;
+  --border-strong-dark: #5c4a39;
+  --primary-dark: #d95b53;
+  --primary-deep-dark: #b63f38;
+  --gold-dark: #e5bb63;
+  --gold-soft-dark: #3c301c;
+  --jade-dark: #5dc49c;
+  --jade-bg-dark: #1c362c;
+  --header-bg-dark: #2e1513;
+  --header-ink-dark: #fdf1db;
+
+  --bg-parchment: light-dark(var(--bg-page-light), var(--bg-page-dark));
+  --bg-parchment-deep: light-dark(var(--bg-page-deep-light), var(--bg-page-deep-dark));
+  --surface-card: light-dark(var(--surface-card-light), var(--surface-card-dark));
+  --surface-elevated: light-dark(var(--surface-light), var(--surface-dark));
+  --surface-subtle: light-dark(var(--surface-subtle-light), var(--surface-subtle-dark));
+  --surface-tint-red: light-dark(#fbeee9, #3b201e);
+  --surface-tint-gold: light-dark(var(--gold-soft-light), var(--gold-soft-dark));
+  --surface-tint-jade: light-dark(var(--jade-bg-light), var(--jade-bg-dark));
+
+  --crimson-700: light-dark(var(--primary-deep-light), var(--primary-dark));
+  --crimson-600: light-dark(var(--primary-light), var(--primary-dark));
+  --crimson-500: light-dark(#b92a27, #e47169);
+  --crimson-200: light-dark(#ebc2bc, #61302c);
+
+  --gold-600: light-dark(#8b6014, #f0cf82);
+  --gold-500: light-dark(var(--gold-light), var(--gold-dark));
+  --gold-300: light-dark(#dec07f, #7a602f);
+  --gold-100: light-dark(#f8eed1, #382d1a);
+
+  --jade-700: light-dark(#15523e, #8ae0bc);
+  --jade-600: light-dark(var(--jade-light), var(--jade-dark));
+  --jade-100: light-dark(var(--jade-bg-light), var(--jade-bg-dark));
+
+  --slate-600: light-dark(#475569, #cbd5e1);
+  --slate-500: light-dark(#64748b, #94a3b8);
+  --slate-100: light-dark(#edf1f5, #293241);
+
+  --ink-primary: light-dark(var(--ink-light), var(--ink-dark));
+  --ink-secondary: light-dark(var(--ink-secondary-light), var(--ink-secondary-dark));
+  --ink-muted: light-dark(var(--ink-muted-light), var(--ink-muted-dark));
+  --border-warm: light-dark(var(--border-light), var(--border-dark));
+  --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
+
+  --header-bg: light-dark(var(--header-bg-light), var(--header-bg-dark));
+  --header-ink: light-dark(var(--header-ink-light), var(--header-ink-dark));
+  --brand-accent: var(--crimson-600);
+  --shadow-card: light-dark(
+    0 3px 16px rgb(46 31 15 / 0.08),
+    0 4px 18px rgb(0 0 0 / 0.35)
+  );
+  --shadow-elevated: 0 18px 42px rgb(22 14 8 / 0.24);
+
+  accent-color: var(--brand-accent);
+  --scrollbar-track: light-dark(#eee2c7, #1c1713);
+  --scrollbar-thumb: light-dark(#a68e67, #6d5b49);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+/* Theme 2: Sơn Son Thếp Vàng */
+:root[data-theme="son-son"] {
+  --bg-page-light: #fbf5ec;
+  --bg-page-deep-light: #f1e3ce;
+  --primary-light: #a61c1c;
+  --primary-deep-light: #781111;
+  --header-bg-light: #7b1313;
+  --gold-light: #c5932c;
+}
+
+/* Theme 3: Thủy Mặc Tối Giản */
+:root[data-theme="thuy-mac"] {
+  --bg-page-light: #f2f0eb;
+  --bg-page-deep-light: #e5e1d7;
+  --surface-card-light: #faf9f6;
+  --surface-subtle-light: #ece9e1;
+  --primary-light: #2e2a27;
+  --primary-deep-light: #1a1816;
+  --header-bg-light: #262320;
+  --gold-light: #935147;
+  --border-light: #d8d3c8;
+  --border-strong-light: #beb7a8;
+  --bg-page-dark: #141516;
+  --surface-card-dark: #1d1f21;
+  --surface-subtle-dark: #26292c;
+  --header-bg-dark: #101112;
+  --primary-dark: #d9cfc1;
+}
+
+/* Theme 4: Soft Pastel Cozy */
+:root[data-theme="pastel"] {
+  --bg-page-light: #faf1f0;
+  --bg-page-deep-light: #f2e2e3;
+  --surface-card-light: #fffbfa;
+  --surface-subtle-light: #f8eceb;
+  --primary-light: #aa4c5f;
+  --primary-deep-light: #873546;
+  --header-bg-light: #994657;
+  --gold-light: #c08a64;
+  --border-light: #ebd6d8;
+  --border-strong-light: #dab9be;
+}
+
+/* Theme 5: Đêm Trăng / Dark Academia */
+:root[data-theme="dark-academia"] {
+  --bg-page-light: #e8e1d5;
+  --bg-page-deep-light: #dbd1c1;
+  --primary-light: #5c3d2e;
+  --primary-deep-light: #3d271c;
+  --header-bg-light: #212a36;
+  --bg-page-dark: #111822;
+  --bg-page-deep-dark: #0b1017;
+  --surface-card-dark: #182230;
+  --surface-subtle-dark: #202d3f;
+  --header-bg-dark: #0d141d;
+  --primary-dark: #e6be6c;
+  --border-dark: #2d3e54;
+  --border-strong-dark: #415673;
 }

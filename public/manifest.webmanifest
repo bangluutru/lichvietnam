@@ -1,0 +1,18 @@
+{
+  "name": "Lịch Việt Nam — Vạn Niên & Hình Nền",
+  "short_name": "Lịch VN",
+  "description": "Lịch Vạn Niên chuẩn Việt Nam (UTC+7), Xưởng Hình Nền Màn Hình Khóa iPhone, Xem Ngày Tốt, Tử Vi, Phong Thủy & Gia Lễ.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5E9CE",
+  "theme_color": "#9C1D1B",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

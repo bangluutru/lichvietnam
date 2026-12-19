@@ -329,6 +329,11 @@ export interface DirectionInfo {
   hacThan: string;
 }
 
+export interface NgocHapInfo {
+  catThan: string[];
+  hungSat: string[];
+}
+
 export interface DayDetails {
   solar: SolarDate;
   lunar: LunarDate;
@@ -356,6 +361,8 @@ export interface DayDetails {
   specialBadNotes: string[];
   holidays: HolidayInfo[];
   proverb: string;
+  ngocHap: NgocHapInfo;
+  banhTo: string[];
 }
 
 function mod(a: number, n: number): number {
@@ -520,6 +527,64 @@ function getSpecialBadNotes(lunar: LunarDate): string[] {
   return notes;
 }
 
+const BANH_TO_CAN = [
+  "Giáp: không mở kho, tránh xuất tiền tài lớn.",
+  "Ất: không nên gieo trồng thiên mã hay tranh chấp ruộng vườn.",
+  "Bính: tránh sửa chữa bếp núc để giữ hòa khí gia đạo.",
+  "Đinh: tránh cắt tóc, gội đầu muộn; giữ tinh thần thư thái.",
+  "Mậu: không nhận đất đai, động thổ hay san lấp mặt bằng.",
+  "Kỷ: tránh phá vỡ giao ước, giữ chữ tín khi hợp tác.",
+  "Canh: không nên đan dệt, sửa chữa lớn hay kiện tụng.",
+  "Tân: không hợp nếm vị thuốc mới chưa rõ nguồn gốc.",
+  "Nhâm: cẩn trọng đường sông nước và không khai thông cống rãnh lớn.",
+  "Quý: tránh tranh biện, kiện tụng hay nói lời gay gắt.",
+] as const;
+
+const BANH_TO_CHI = [
+  "Tý: không nên bói toán, lo âu thái quá.",
+  "Sửu: tránh đội mũ/nhận chức quá vội hoặc sát sinh.",
+  "Dần: không tế lễ quỷ thần bừa bãi, giữ tâm thanh tịnh.",
+  "Mão: không đào giếng, cẩn trọng nguồn nước.",
+  "Thìn: tránh than khóc, giữ năng lượng tích cực.",
+  "Tỵ: không đi xa bằng đường hiểm trở buổi tối.",
+  "Ngọ: tránh lợp mái nhà hay trèo cao thiếu an toàn.",
+  "Mùi: không uống thuốc bổ nặng bừa bãi.",
+  "Thân: tránh kê lại giường ngủ lớn.",
+  "Dậu: tránh tụ tập ồn ào, đãi khách linh đình.",
+  "Tuất: cẩn trọng nuôi dưỡng, tránh trách mắng người nhà.",
+  "Hợi: không cưới hỏi gấp gáp thiếu chuẩn bị.",
+] as const;
+
+export function getBanhToBachKy(dayCanIndex: number, dayChiIndex: number): string[] {
+  return [
+    BANH_TO_CAN[mod(dayCanIndex, 10)] ?? BANH_TO_CAN[0],
+    BANH_TO_CHI[mod(dayChiIndex, 12)] ?? BANH_TO_CHI[0],
+  ];
+}
+
+export function getNgocHapStars(lunarMonth: number, dayChiIndex: number): NgocHapInfo {
+  const m = mod(lunarMonth - 1, 12);
+  const catThan: string[] = [];
+  const hungSat: string[] = [];
+
+  if (dayChiIndex === mod(m + 2, 12)) catThan.push("Thiên Đức");
+  if (dayChiIndex === mod(m + 5, 12)) catThan.push("Nguyệt Đức");
+  if (dayChiIndex === mod(m * 2 + 1, 12)) catThan.push("Thiên Hỷ");
+  if (dayChiIndex === mod(m + 4, 12)) catThan.push("Tư Mệnh");
+  if (dayChiIndex === mod(m + 8, 12)) catThan.push("Thiên Mã (lợi xuất hành)");
+  if (dayChiIndex === mod(m + 10, 12)) catThan.push("Lộc Khố (lợi tài lộc)");
+  if (catThan.length === 0) catThan.push("Thiên Ân");
+
+  if (dayChiIndex === mod(m + 6, 12)) hungSat.push("Thiên Cương (kỵ việc lớn)");
+  if (dayChiIndex === mod(m + 1, 12)) hungSat.push("Cô Thần (kỵ cưới hỏi)");
+  if (dayChiIndex === mod(m + 9, 12)) hungSat.push("Quả Tú (kỵ hỷ sự)");
+  if (dayChiIndex === mod(m + 3, 12)) hungSat.push("Tiểu Hao (lưu ý chi tiêu)");
+  if (dayChiIndex === mod(m + 7, 12)) hungSat.push("Địa Tặc (kỵ động thổ)");
+  if (hungSat.length === 0) hungSat.push("Khẩu Thiệt (cẩn trọng lời nói)");
+
+  return { catThan, hungSat };
+}
+
 export function getDayDetails(dd: number, mm: number, yy: number): DayDetails {
   const jd = jdFromDate(dd, mm, yy);
   const lunar = convertSolar2Lunar(dd, mm, yy, 7);
@@ -576,6 +641,8 @@ export function getDayDetails(dd: number, mm: number, yy: number): DayDetails {
     specialBadNotes,
     holidays,
     proverb: DANH_NGON[mod(jd, DANH_NGON.length)] ?? DANH_NGON[0]!,
+    ngocHap: getNgocHapStars(lunar.month, dayChiIndex),
+    banhTo: getBanhToBachKy(dayCanIndex, dayChiIndex),
   };
 }
 

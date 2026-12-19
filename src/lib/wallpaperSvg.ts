@@ -1,0 +1,454 @@
+import { getDayDetails, type DayDetails } from "./almanac";
+import { getDailyBuddhaQuote } from "../data/buddhaQuotes";
+import { STICKER_MAP } from "../data/stickers";
+import { getDaysInSolarMonth, jdFromDate, jdToDate } from "./lunar";
+
+export type WallpaperDeviceId = "16pm" | "16p" | "16" | "15plus" | "se";
+
+export interface WallpaperDevice {
+  id: WallpaperDeviceId;
+  label: string;
+  width: number;
+  height: number;
+  renderWidth: number;
+  renderHeight: number;
+}
+
+export const WALLPAPER_DEVICES: readonly WallpaperDevice[] = [
+  { id: "16pm", label: "iPhone 16 Pro Max", width: 1320, height: 2868, renderWidth: 1179, renderHeight: 2562 },
+  { id: "16p", label: "iPhone 16 Pro", width: 1206, height: 2622, renderWidth: 1179, renderHeight: 2562 },
+  { id: "16", label: "iPhone 16 / 15 / 14 Pro", width: 1179, height: 2556, renderWidth: 1179, renderHeight: 2556 },
+  { id: "15plus", label: "iPhone 15 Plus / 14 PM", width: 1290, height: 2796, renderWidth: 1179, renderHeight: 2556 },
+  { id: "se", label: "iPhone SE", width: 750, height: 1334, renderWidth: 750, renderHeight: 1334 },
+];
+
+export type WallpaperTemplateId =
+  | "lich-xe"
+  | "lich-thang"
+  | "dem-nguoc"
+  | "thuy-mac"
+  | "uu-tien"
+  | "lien-he";
+
+export interface WallpaperTemplateMeta {
+  id: WallpaperTemplateId;
+  nameVi: string;
+  nameEn: string;
+}
+
+export const WALLPAPER_TEMPLATES: readonly WallpaperTemplateMeta[] = [
+  { id: "lich-xe", nameVi: "Lịch xé Giấy Dó", nameEn: "Classic Tear-off" },
+  { id: "lich-thang", nameVi: "Lịch tháng khổ lớn", nameEn: "Month Calendar" },
+  { id: "dem-nguoc", nameVi: "Đếm ngược + Âm lịch", nameEn: "Countdown Hero" },
+  { id: "thuy-mac", nameVi: "Thủy mặc & Lời Phật", nameEn: "Ink Art & Quote" },
+  { id: "uu-tien", nameVi: "Ma trận ưu tiên / Ghi chú", nameEn: "Priorities & Notes" },
+  { id: "lien-he", nameVi: "Liên hệ khi thất lạc", nameEn: "Lost Phone (ICE)" },
+];
+
+export type WallpaperThemeId =
+  | "giay-do"
+  | "son-son"
+  | "thuy-mac"
+  | "pastel"
+  | "dem-trang";
+
+export interface WallpaperThemePalette {
+  id: WallpaperThemeId;
+  nameVi: string;
+  nameEn: string;
+  bgTop: string;
+  bgMid: string;
+  bgBottom: string;
+  accent: string;
+  accentSoft: string;
+  ribbonBg: string;
+  ribbonText: string;
+  ink: string;
+  muted: string;
+  rule: string;
+  stickerColor: string;
+  cardBg: string;
+  isDark: boolean;
+}
+
+export const WALLPAPER_THEMES: readonly WallpaperThemePalette[] = [
+  {
+    id: "giay-do",
+    nameVi: "Giấy Dó Cổ Điển",
+    nameEn: "Classic Do Paper",
+    bgTop: "#F1DDB2",
+    bgMid: "#F7EAD0",
+    bgBottom: "#EED6A8",
+    accent: "#9C1D1B",
+    accentSoft: "#C5932C",
+    ribbonBg: "#9C1D1B",
+    ribbonText: "#FDF6E7",
+    ink: "#231914",
+    muted: "#5A4738",
+    rule: "#B73A2C",
+    stickerColor: "#FFFFFF",
+    cardBg: "rgba(255,250,240,0.68)",
+    isDark: false,
+  },
+  {
+    id: "son-son",
+    nameVi: "Sơn Son Thếp Vàng",
+    nameEn: "Vermilion & Gold",
+    bgTop: "#6F1111",
+    bgMid: "#941A1A",
+    bgBottom: "#4D0B0B",
+    accent: "#F3CE7A",
+    accentSoft: "#E0AE4C",
+    ribbonBg: "#E0AE4C",
+    ribbonText: "#3D0909",
+    ink: "#FFF8EC",
+    muted: "#F0DAC1",
+    rule: "#E0AE4C",
+    stickerColor: "#FFE6A8",
+    cardBg: "rgba(46,7,7,0.42)",
+    isDark: true,
+  },
+  {
+    id: "thuy-mac",
+    nameVi: "Thủy Mặc Tối Giản",
+    nameEn: "Ink Wash Minimal",
+    bgTop: "#EFECE4",
+    bgMid: "#F6F4EE",
+    bgBottom: "#E2DDD0",
+    accent: "#2C2926",
+    accentSoft: "#8D3B32",
+    ribbonBg: "#2C2926",
+    ribbonText: "#F6F4EE",
+    ink: "#1E1C1A",
+    muted: "#5D5750",
+    rule: "#6E675E",
+    stickerColor: "#5D5750",
+    cardBg: "rgba(255,255,255,0.66)",
+    isDark: false,
+  },
+  {
+    id: "pastel",
+    nameVi: "Soft Pastel Cozy",
+    nameEn: "Soft Pastel Cozy",
+    bgTop: "#F8E5E3",
+    bgMid: "#FCF2EE",
+    bgBottom: "#EADFF2",
+    accent: "#B04C5E",
+    accentSoft: "#C4916E",
+    ribbonBg: "#B04C5E",
+    ribbonText: "#FFFFFF",
+    ink: "#3B2B30",
+    muted: "#6F5861",
+    rule: "#CE8A95",
+    stickerColor: "#FFFFFF",
+    cardBg: "rgba(255,255,255,0.64)",
+    isDark: false,
+  },
+  {
+    id: "dem-trang",
+    nameVi: "Đêm Trăng / Dark",
+    nameEn: "Moonlit Night",
+    bgTop: "#131C2B",
+    bgMid: "#1C293D",
+    bgBottom: "#0E1521",
+    accent: "#E8C374",
+    accentSoft: "#9EB2CC",
+    ribbonBg: "#E8C374",
+    ribbonText: "#131C2B",
+    ink: "#F4F6FA",
+    muted: "#B8C4D6",
+    rule: "#E8C374",
+    stickerColor: "#F5DEB0",
+    cardBg: "rgba(15,23,36,0.58)",
+    isDark: true,
+  },
+];
+
+export interface WallpaperConfig {
+  template: WallpaperTemplateId;
+  device: WallpaperDeviceId;
+  theme: WallpaperThemeId;
+  artId: string;
+  greeting: string;
+  stickers: string[];
+  countdownText: string;
+  notes: string;
+  contactName: string;
+  contactPhone: string;
+  lang: "vi" | "en";
+}
+
+export function getDeviceMeta(id: string): WallpaperDevice {
+  return WALLPAPER_DEVICES.find((d) => d.id === id) ?? WALLPAPER_DEVICES[2]!;
+}
+
+export function getThemePalette(id: string): WallpaperThemePalette {
+  return WALLPAPER_THEMES.find((t) => t.id === id) ?? WALLPAPER_THEMES[0]!;
+}
+
+export function getTemplateMeta(id: string): WallpaperTemplateMeta {
+  return WALLPAPER_TEMPLATES.find((t) => t.id === id) ?? WALLPAPER_TEMPLATES[0]!;
+}
+
+export function escapeXml(raw: string): string {
+  return String(raw)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function wrapText(text: string, maxChars: number, maxLines: number): string[] {
+  const clean = text.trim().replace(/\s+/g, " ");
+  if (!clean) return [];
+  const words = clean.split(" ");
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxChars) {
+      current = candidate;
+    } else {
+      if (current) lines.push(current);
+      current = word;
+      if (lines.length >= maxLines - 1) break;
+    }
+  }
+  if (current && lines.length < maxLines) lines.push(current);
+  return lines;
+}
+
+const WEEKDAY_EN = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+
+export interface BuildWallpaperOptions {
+  artDataUri?: string;
+  quoteOverride?: string;
+}
+
+export function buildWallpaperSvg(
+  config: WallpaperConfig,
+  details: DayDetails,
+  options: BuildWallpaperOptions = {}
+): string {
+  const palette = getThemePalette(config.theme);
+  const W = 1179;
+  const H = 2556;
+  const safeGreeting = escapeXml(config.greeting.trim().slice(0, 42));
+  const isEn = config.lang === "en";
+  const topDateText = isEn
+    ? `${details.weekdayName}, ${details.solar.day}/${details.solar.month}`
+    : `${details.weekdayName}, ${details.solar.day} thg ${details.solar.month}`;
+  const countdownLine = config.countdownText.trim()
+    ? `${topDateText}  ·  ${config.countdownText.trim().slice(0, 42)}`
+    : `${topDateText}  ·  ${details.lunar.day}/${details.lunar.month}${details.lunar.leap ? "N" : ""} ${details.canChiYear}`;
+
+  const goodHoursText = details.goodHours.map((h) => h.chi).join(", ");
+  const weekdayUpper = isEn
+    ? WEEKDAY_EN[details.weekdayIndex] ?? "DAY"
+    : details.weekdayName.toUpperCase();
+
+  const stickerIds = config.stickers.filter((id) => STICKER_MAP.has(id)).slice(0, 3);
+  const stickerRowWidth = stickerIds.length * 108;
+  const greetingTotalOffset = safeGreeting ? 130 : 0;
+  const stickerRowStartX = (W - stickerRowWidth) / 2 + (safeGreeting ? 120 : 0);
+
+  const stickersMarkup = stickerIds
+    .map((id, idx) => {
+      const st = STICKER_MAP.get(id);
+      if (!st) return "";
+      const sx = Math.round(stickerRowStartX + idx * 108);
+      const sy = 790;
+      const body = st.body.replaceAll("currentColor", palette.stickerColor);
+      return `<g transform="translate(${sx},${sy}) scale(3.5)">${body}</g>`;
+    })
+    .join("");
+
+  const greetingMarkup = safeGreeting
+    ? `<text x="${Math.round(W / 2 - (stickerIds.length > 0 ? stickerRowWidth * 0.42 : 0))}" y="852" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-weight="700" font-size="68" fill="${palette.stickerColor}" opacity="0.96">${safeGreeting}</text>`
+    : "";
+  void greetingTotalOffset;
+
+  const artUri = options.artDataUri;
+  const artSection = artUri
+    ? `<image href="${escapeXml(artUri)}" x="130" y="965" width="919" height="655" preserveAspectRatio="xMidYMid meet" />`
+    : `<rect x="170" y="1020" width="839" height="520" rx="28" fill="${palette.cardBg}" stroke="${palette.rule}" stroke-width="2" opacity="0.55" />`;
+
+  let bodyMarkup = "";
+
+  if (config.template === "lich-xe") {
+    bodyMarkup = `
+      ${artSection}
+      <line x1="92" y1="1680" x2="1087" y2="1680" stroke="${palette.rule}" stroke-width="3.5" />
+      <line x1="92" y1="1692" x2="1087" y2="1692" stroke="${palette.rule}" stroke-width="1.2" opacity="0.7" />
+
+      <!-- Left column: Solar month & Can Chi -->
+      <text x="108" y="1768" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="38" fill="${palette.accent}" letter-spacing="1">${isEn ? "MONTH" : "THÁNG"} ${details.solar.month}</text>
+      <text x="108" y="1818" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="34" fill="${palette.ink}">${details.solar.year}</text>
+      <text x="108" y="1878" font-family="Noto Serif, Georgia, serif" font-size="28" fill="${palette.muted}">${escapeXml(isEn ? `Year ${details.canChiYear}` : `Năm ${details.canChiYear}`)}</text>
+      <text x="108" y="1918" font-family="Noto Serif, Georgia, serif" font-size="28" fill="${palette.muted}">${escapeXml(isEn ? `Month ${details.canChiMonth}` : `Tháng ${details.canChiMonth}`)}</text>
+      <text x="108" y="1958" font-family="Noto Serif, Georgia, serif" font-size="28" fill="${palette.muted}">${escapeXml(isEn ? `Day ${details.canChiDay}` : `Ngày ${details.canChiDay}`)}</text>
+
+      <!-- Center giant Solar Day -->
+      <text x="590" y="1938" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-weight="700" font-size="262" fill="${palette.accent}">${details.solar.day}</text>
+
+      <!-- Right column: Lunar date -->
+      <text x="1071" y="1768" text-anchor="end" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="34" fill="${palette.accent}" letter-spacing="1">${isEn ? "LUNAR DATE" : "NGÀY ÂM LỊCH"}</text>
+      <text x="1071" y="1876" text-anchor="end" font-family="Noto Serif, Georgia, serif" font-weight="700" font-size="112" fill="${palette.ink}">${details.lunar.day}</text>
+      <text x="1071" y="1926" text-anchor="end" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="31" fill="${palette.ink}">${isEn ? `Month ${details.lunar.month}` : `Tháng ${details.lunar.month}`}${details.lunar.leap ? (isEn ? " Leap" : " Nhuận") : ""}</text>
+      <text x="1071" y="1966" text-anchor="end" font-family="Noto Serif, Georgia, serif" font-size="28" fill="${palette.muted}">${escapeXml(details.hoangDao.type === "hoang_dao" ? (isEn ? "Auspicious Day" : "Ngày Hoàng đạo") : (isEn ? "Inauspicious Day" : "Ngày Hắc đạo"))}</text>
+
+      <!-- Weekday ribbon -->
+      <rect x="92" y="2010" width="995" height="68" rx="6" fill="${palette.ribbonBg}" />
+      <text x="590" y="2058" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="38" fill="${palette.ribbonText}" letter-spacing="6">${escapeXml(weekdayUpper)}</text>
+
+      <!-- Good hours footer -->
+      <text x="590" y="2136" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-size="30" fill="${palette.muted}">${escapeXml(`${isEn ? "Auspicious hours" : "Giờ hoàng đạo"}: ${goodHoursText}`)}</text>
+    `;
+  } else if (config.template === "lich-thang") {
+    const firstJd = jdFromDate(1, details.solar.month, details.solar.year);
+    const firstWd = ((firstJd + 1) % 7 + 7) % 7;
+    const lead = (firstWd + 6) % 7;
+    const totalDays = getDaysInSolarMonth(details.solar.month, details.solar.year);
+    const dayLabels = isEn
+      ? ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+      : ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+
+    let gridSvg = "";
+    const gx0 = 104;
+    const gy0 = 1140;
+    const colW = 138;
+    const rowH = 148;
+    dayLabels.forEach((lbl, c) => {
+      gridSvg += `<text x="${gx0 + c * colW + colW / 2}" y="${gy0 - 30}" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="30" fill="${c === 6 ? palette.accent : palette.muted}">${lbl}</text>`;
+    });
+
+    for (let i = 0; i < 42; i++) {
+      const col = i % 7;
+      const row = Math.floor(i / 7);
+      const dayNum = i - lead + 1;
+      if (dayNum < 1 || dayNum > totalDays) continue;
+      const cx = gx0 + col * colW + colW / 2;
+      const cy = gy0 + row * rowH;
+      const dInfo = getDayDetails(dayNum, details.solar.month, details.solar.year);
+      const isToday = dayNum === details.solar.day;
+      const lunarLabel = dInfo.lunar.day === 1 ? `${dInfo.lunar.day}/${dInfo.lunar.month}` : `${dInfo.lunar.day}`;
+      if (isToday) {
+        gridSvg += `<rect x="${gx0 + col * colW + 14}" y="${cy - 44}" width="${colW - 28}" height="114" rx="18" fill="${palette.accent}" />`;
+      }
+      gridSvg += `<text x="${cx}" y="${cy + 6}" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-weight="700" font-size="48" fill="${isToday ? palette.ribbonText : col === 6 ? palette.accent : palette.ink}">${dayNum}</text>`;
+      gridSvg += `<text x="${cx}" y="${cy + 48}" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-size="24" fill="${isToday ? palette.ribbonText : dInfo.lunar.day === 1 || dInfo.lunar.day === 15 ? palette.accent : palette.muted}">${lunarLabel}</text>`;
+    }
+
+    const prevEnd = jdToDate(firstJd - 1);
+    void prevEnd;
+    bodyMarkup = `
+      <rect x="82" y="965" width="1015" height="1140" rx="34" fill="${palette.cardBg}" stroke="${palette.rule}" stroke-width="2.5" />
+      <text x="590" y="1058" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-weight="700" font-size="56" fill="${palette.accent}">${isEn ? `MONTH ${details.solar.month} · ${details.solar.year}` : `THÁNG ${details.solar.month} · NĂM ${details.solar.year}`}</text>
+      ${gridSvg}
+      <text x="590" y="2165" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-size="30" fill="${palette.muted}">${escapeXml(`${isEn ? "Lunar" : "Âm lịch"}: ${details.lunar.day}/${details.lunar.month} ${details.canChiYear}  ·  ${isEn ? "Good hrs" : "Giờ tốt"}: ${goodHoursText}`)}</text>
+    `;
+  } else if (config.template === "dem-nguoc") {
+    const heroText = escapeXml(config.countdownText.trim() || `${details.lunar.day}/${details.lunar.month} ${details.canChiYear}`);
+    const heroLines = wrapText(heroText, 22, 2);
+    bodyMarkup = `
+      ${artSection}
+      <rect x="108" y="1660" width="963" height="440" rx="34" fill="${palette.cardBg}" stroke="${palette.rule}" stroke-width="2.5" />
+      <text x="590" y="1738" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="32" fill="${palette.muted}" letter-spacing="4">${isEn ? "COUNTDOWN · UP NEXT" : "ĐẾM NGƯỢC SỰ KIỆN"}</text>
+      ${heroLines
+        .map(
+          (ln, i) =>
+            `<text x="590" y="${1840 + i * 82}" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-weight="700" font-size="72" fill="${palette.accent}">${ln}</text>`
+        )
+        .join("")}
+      <line x1="250" y1="1965" x2="930" y2="1965" stroke="${palette.rule}" stroke-width="2" opacity="0.6" />
+      <text x="590" y="2035" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="34" fill="${palette.ink}">${escapeXml(`${details.solar.day}/${details.solar.month}/${details.solar.year}  ·  Âm lịch ${details.lunar.day}/${details.lunar.month}`)}</text>
+    `;
+  } else if (config.template === "thuy-mac") {
+    const q = getDailyBuddhaQuote(details.jd);
+    const quoteText = options.quoteOverride || (isEn ? q.en : q.vi);
+    const quoteLines = wrapText(quoteText, 30, 4);
+    bodyMarkup = `
+      ${artSection}
+      <line x1="240" y1="1685" x2="940" y2="1685" stroke="${palette.rule}" stroke-width="2" opacity="0.7" />
+      ${quoteLines
+        .map(
+          (ln, i) =>
+            `<text x="590" y="${1790 + i * 68}" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-weight="700" font-size="48" fill="${palette.ink}">${escapeXml(ln)}</text>`
+        )
+        .join("")}
+      <text x="590" y="${1825 + quoteLines.length * 68}" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-size="30" fill="${palette.accent}">${escapeXml(`— ${q.source}`)}</text>
+      <text x="590" y="2140" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-size="30" fill="${palette.muted}">${escapeXml(`${details.solar.day}/${details.solar.month}/${details.solar.year} · Âm lịch ${details.lunar.day}/${details.lunar.month} ${details.canChiYear}`)}</text>
+    `;
+  } else if (config.template === "uu-tien") {
+    const rawLines = config.notes
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .slice(0, 5);
+    const items =
+      rawLines.length > 0
+        ? rawLines
+        : isEn
+          ? ["Focus on one meaningful task", "Check in with family", "Drink water & rest well"]
+          : ["Hoàn thành việc quan trọng nhất", "Gọi điện thăm gia đình", "Uống đủ nước & ngủ sớm"];
+    bodyMarkup = `
+      <rect x="92" y="990" width="995" height="980" rx="34" fill="${palette.cardBg}" stroke="${palette.rule}" stroke-width="2.5" />
+      <text x="590" y="1090" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-weight="700" font-size="54" fill="${palette.accent}">${isEn ? "TODAY'S PRIORITIES" : "VIỆC ƯU TIÊN HÔM NAY"}</text>
+      <line x1="170" y1="1135" x2="1010" y2="1135" stroke="${palette.rule}" stroke-width="2" opacity="0.6" />
+      ${items
+        .map((ln, idx) => {
+          const y = 1245 + idx * 125;
+          const safe = escapeXml(ln.slice(0, 38));
+          return `
+            <rect x="155" y="${y - 38}" width="44" height="44" rx="10" fill="none" stroke="${palette.accent}" stroke-width="4" />
+            <text x="230" y="${y}" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="40" fill="${palette.ink}">${safe}</text>
+          `;
+        })
+        .join("")}
+      <text x="590" y="2060" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-size="32" fill="${palette.muted}">${escapeXml(`${details.weekdayName} ${details.solar.day}/${details.solar.month} · ÂL ${details.lunar.day}/${details.lunar.month}`)}</text>
+      <text x="590" y="2116" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-size="28" fill="${palette.muted}">${escapeXml(`${isEn ? "Good hours" : "Giờ tốt"}: ${goodHoursText}`)}</text>
+    `;
+  } else {
+    // Lost phone / ICE contact card
+    const owner = escapeXml(config.contactName.trim().slice(0, 38) || (isEn ? "Phone Owner" : "Chủ nhân thiết bị"));
+    const phone = escapeXml(config.contactPhone.trim().slice(0, 28) || "0900 000 000");
+    const extra = escapeXml(config.notes.trim().slice(0, 60) || (isEn ? "If found, please call this number. Thank you!" : "Nếu nhặt được máy, xin vui lòng liên hệ số trên. Xin cảm ơn!"));
+    const extraLines = wrapText(extra, 34, 2);
+    bodyMarkup = `
+      <rect x="102" y="1080" width="975" height="860" rx="38" fill="${palette.cardBg}" stroke="${palette.accent}" stroke-width="4" />
+      <rect x="102" y="1080" width="975" height="120" rx="34" fill="${palette.ribbonBg}" />
+      <text x="590" y="1156" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="42" fill="${palette.ribbonText}" letter-spacing="4">${isEn ? "IN CASE OF LOST PHONE" : "THÔNG TIN LIÊN HỆ KHẨN"}</text>
+      <text x="590" y="1380" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-weight="700" font-size="68" fill="${palette.ink}">${owner}</text>
+      <text x="590" y="1520" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="78" fill="${palette.accent}">${phone}</text>
+      ${extraLines
+        .map(
+          (ln, i) =>
+            `<text x="590" y="${1680 + i * 56}" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-size="38" fill="${palette.muted}">${ln}</text>`
+        )
+        .join("")}
+      <text x="590" y="2060" text-anchor="middle" font-family="Noto Serif, Georgia, serif" font-size="30" fill="${palette.muted}">${escapeXml(`${details.solar.day}/${details.solar.month}/${details.solar.year} · ÂL ${details.lunar.day}/${details.lunar.month}`)}</text>
+    `;
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+  <defs>
+    <linearGradient id="paperBg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="${palette.bgTop}" />
+      <stop offset="48%" stop-color="${palette.bgMid}" />
+      <stop offset="100%" stop-color="${palette.bgBottom}" />
+    </linearGradient>
+    <radialGradient id="vignette" cx="50%" cy="48%" r="72%">
+      <stop offset="65%" stop-color="#000000" stop-opacity="0" />
+      <stop offset="100%" stop-color="#2D1B0B" stop-opacity="${palette.isDark ? "0.42" : "0.14"}" />
+    </radialGradient>
+  </defs>
+  <rect width="${W}" height="${H}" fill="url(#paperBg)" />
+  <rect width="${W}" height="${H}" fill="url(#vignette)" />
+  <!-- Subtle header strip beneath Dynamic Island (above iOS clock) -->
+  <text x="590" y="268" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-weight="700" font-size="34" fill="${palette.isDark ? "#F9EED2" : "#5A4738"}" opacity="0.9">${escapeXml(countdownLine)}</text>
+  ${greetingMarkup}
+  ${stickersMarkup}
+  ${bodyMarkup}
+</svg>`;
+}

@@ -1,0 +1,156 @@
+import { ARTWORKS, getArtworkMeta, getAutoArtworkId } from "../data/artworks";
+import type { DayDetails } from "../lib/almanac";
+import { getFastingDayInfo, getMoonPhase } from "../lib/astronomy";
+import { t, type Lang } from "../lib/i18n";
+import { getDaysInLunarMonth } from "../lib/lunar";
+
+interface TearOffCalendarCardProps {
+  details: DayDetails;
+  lang: Lang;
+  selectedArtId: string;
+  onChangeArt: (artId: string) => void;
+  onPrevDay: () => void;
+  onNextDay: () => void;
+  onGoToday: () => void;
+  onCreateWallpaper?: () => void;
+}
+
+const WEEKDAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+export function TearOffCalendarCard({
+  details,
+  lang,
+  selectedArtId,
+  onChangeArt,
+  onPrevDay,
+  onNextDay,
+  onGoToday,
+  onCreateWallpaper,
+}: TearOffCalendarCardProps) {
+  const autoArt = getAutoArtworkId(details.lunar.month, details.lunar.day);
+  const artMeta = getArtworkMeta(selectedArtId === "auto" ? autoArt : selectedArtId);
+  const moon = getMoonPhase(details.solar.day, details.solar.month, details.solar.year);
+  const lunarDaysCount = getDaysInLunarMonth(
+    details.lunar.month,
+    details.lunar.year,
+    details.lunar.leap,
+    7
+  );
+  const fasting = getFastingDayInfo(details.lunar.day, lunarDaysCount);
+
+  const weekdayLabel =
+    lang === "en"
+      ? WEEKDAYS_EN[details.weekdayIndex] ?? details.weekdayName
+      : details.weekdayName;
+
+  return (
+    <article className="card giaydo-card" aria-label={lang === "en" ? "Tear-off daily calendar" : "Tờ lịch xé giấy dó"}>
+      <div className="giaydo-topbar">
+        <button type="button" className="btn btn-sm" onClick={onPrevDay} aria-label={t(lang, "prevDay")}>
+          ‹
+        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
+          <button type="button" className="btn btn-sm btn-gold" onClick={onGoToday}>
+            {t(lang, "goToday")}
+          </button>
+          <label className="visually-hidden" htmlFor="tearoff-art-select">
+            {lang === "en" ? "Choose artwork" : "Chọn tranh minh họa"}
+          </label>
+          <select
+            id="tearoff-art-select"
+            className="select"
+            style={{ width: "auto", minBlockSize: 32, paddingBlock: 2, fontSize: "0.78rem" }}
+            value={selectedArtId}
+            onChange={(e) => onChangeArt(e.target.value)}
+          >
+            <option value="auto">{lang === "en" ? "Auto artwork" : "Tranh theo mùa"}</option>
+            {ARTWORKS.map((a) => (
+              <option key={a.id} value={a.id}>
+                {lang === "en" ? a.titleEn : a.titleVi}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button type="button" className="btn btn-sm" onClick={onNextDay} aria-label={t(lang, "nextDay")}>
+          ›
+        </button>
+      </div>
+
+      <div className="giaydo-body">
+        <div className="giaydo-art-wrap">
+          <img
+            src={artMeta.src}
+            alt={lang === "en" ? artMeta.titleEn : artMeta.titleVi}
+            className="giaydo-art-img"
+          />
+        </div>
+
+        <div className="giaydo-double-rule" aria-hidden="true" />
+
+        <div className="giaydo-grid">
+          <div className="giaydo-left">
+            <div className="giaydo-left-month">
+              {t(lang, "solarMonthLabel")} {details.solar.month}
+            </div>
+            <div className="giaydo-left-year">{details.solar.year}</div>
+            <div>{lang === "en" ? `Yr ${details.canChiYear}` : `Năm ${details.canChiYear}`}</div>
+            <div>{lang === "en" ? `Mo ${details.canChiMonth}` : `Tháng ${details.canChiMonth}`}</div>
+            <div>{lang === "en" ? `Day ${details.canChiDay}` : `Ngày ${details.canChiDay}`}</div>
+          </div>
+
+          <div className="giaydo-center-day">{details.solar.day}</div>
+
+          <div className="giaydo-right">
+            <div className="giaydo-right-title">{t(lang, "lunarDateLabel")}</div>
+            <div className="giaydo-right-lunar">{details.lunar.day}</div>
+            <div className="giaydo-right-sub">
+              {t(lang, "monthPrefix")} {details.lunar.month}
+              {details.lunar.leap ? ` (${t(lang, "leapShort")})` : ""}
+            </div>
+            <div className="giaydo-right-hd">
+              {details.hoangDao.type === "hoang_dao"
+                ? t(lang, "goodDay")
+                : t(lang, "badDay")}
+            </div>
+          </div>
+        </div>
+
+        <div className="giaydo-ribbon">{weekdayLabel}</div>
+
+        <div className="giaydo-hours">
+          {t(lang, "goodHours")}: {details.goodHours.map((h) => h.chi).join(", ")}
+        </div>
+
+        {(details.holidays.length > 0 || fasting.isFasting) && (
+          <div className="tag-row" style={{ justifyContent: "center", marginTop: 10 }}>
+            {details.holidays.slice(0, 2).map((h) => (
+              <span key={h.name} className="badge badge-danger">
+                {h.name}
+              </span>
+            ))}
+            {fasting.isFasting && (
+              <span className="badge badge-cat">
+                {lang === "en" ? fasting.labelEn : fasting.labelVi}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="giaydo-footer-actions">
+          <span style={{ fontSize: "0.78rem", color: "#5c493a" }}>
+            {lang === "en" ? moon.nameEn : moon.nameVi} · {moon.illumination}% · Tiết {details.tietKhi}
+          </span>
+          {onCreateWallpaper && (
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={onCreateWallpaper}
+            >
+              {t(lang, "createWallpaper")}
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
